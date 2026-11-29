@@ -774,13 +774,24 @@ function carrier(items){
   for(const i of items){if(!PLAYERS.includes(i.k))continue;const d=dist([i.x,i.y],[ball.x,ball.y]);if(d<=min){who=i;min=d}}
   return {ball,who};
 }
+// Pase con dos toques: el balón va junto al jugador, por el lado en que él quede como el más cercano
+let lastTap={id:null,t:0};
+function passTo(who){
+  const ball=B.items.find(i=>i.k==="ball");if(!ball||carrier(B.items).who===who)return;
+  const others=B.items.filter(i=>i!==who&&PLAYERS.includes(i.k));
+  const spots=[[.9,-.6],[-.9,-.6],[.9,.6],[-.9,.6],[0,-1.08],[0,1.08],[1.08,0],[-1.08,0]]
+    .map(([dx,dy])=>clampPt(bv,[who.x+dx,who.y+dy]));
+  const gap=q=>Math.min(99,...others.map(o=>dist([o.x,o.y],q)))-dist([who.x,who.y],q);
+  const spot=spots.find(q=>gap(q)>.1)||spots.sort((a,b)=>gap(b)-gap(a))[0];
+  bhist.push(JSON.stringify(B));[ball.x,ball.y]=spot;
+}
 function eraseAt(px,py){const i=hitLine(bv,B.lines,px,py);if(i>=0){bsnap();B.lines.splice(i,1)}}
 pointer($("board"),{
   down(px,py){
     const p=clampPt(bv,bv.from(px,py)),hit=hitItem(bv,B.items,px,py);
     if(drawOn&&pen.type==="erase"){bdrag={erase:true};eraseAt(px,py)}
     else if(hit){
-      bdrag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],before:JSON.stringify(B)};
+      bdrag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],before:JSON.stringify(B),start:[px,py]};
       const {ball,who}=carrier(B.items);
       if(who===hit)bdrag.ball={it:ball,dx:ball.x-hit.x,dy:ball.y-hit.y};
     }
@@ -790,6 +801,7 @@ pointer($("board"),{
   move(px,py){
     if(!bdrag)return;
     if(bdrag.erase)eraseAt(px,py);
+    else if(bdrag.item&&!bdrag.moved&&dist(bdrag.start,[px,py])<8)return; // temblor del dedo: sigue siendo un toque
     else{const p=clampPt(bv,bv.from(px,py));
       if(bdrag.item){[bdrag.item.x,bdrag.item.y]=clampPt(bv,[p[0]+bdrag.dx,p[1]+bdrag.dy]);bdrag.moved=true;
         const b=bdrag.ball;if(b)[b.it.x,b.it.y]=clampPt(bv,[bdrag.item.x+b.dx,bdrag.item.y+b.dy])}
@@ -799,7 +811,14 @@ pointer($("board"),{
   up(){
     if(!bdrag)return;
     if(bdrag.line){const l=bdrag.line;if(l.type==="free"||l.pts.length>1){bsnap();if(l.type!=="free")l.pts=simplify(l.pts,.28);B.lines.push(l)}}
-    else if(bdrag.moved){bhist.push(bdrag.before);
+    else if(bdrag.item&&!bdrag.moved){
+      const who=bdrag.item,now=Date.now();
+      if(PLAYERS.includes(who.k)){
+        if(lastTap.id===who.id&&now-lastTap.t<500){passTo(who);lastTap={id:null,t:0}}
+        else lastTap={id:who.id,t:now};
+      }
+    }
+    else if(bdrag.moved){lastTap={id:null,t:0};bhist.push(bdrag.before);
       // un balón soltado encima de un jugador se aparta un poco para poder tocar a ambos
       const {ball,who}=carrier(B.items);
       if(bdrag.item===ball&&who&&dist([who.x,who.y],[ball.x,ball.y])<1)[ball.x,ball.y]=clampPt(bv,[who.x+(who.x>19?-.9:.9),who.y-.6]);
