@@ -226,10 +226,10 @@ const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 
 /* ---------- Pista (coordenadas en metros: x 0..20, y 0..40, portería arriba en y=0) ---------- */
 function makeView(w,h,mode){
-  const len=mode==="full"?40:20, rot=mode==="full"&&w>h;
-  const bw=20+.6, bh=len+(mode==="full"?2.4:1.6);
+  const short=mode==="short",len=mode==="full"?40:short?16:20, rot=mode==="full"&&w>h;
+  const bw=short?20.3:20+.6, bh=len+(mode==="full"?2.4:short?1.35:1.6);
   const vw=rot?bh:bw, vh=rot?bw:bh, s=Math.min(w/vw,h/vh);
-  const cx=10, cy=mode==="full"?20:(len-1.2+.4)/2;
+  const cx=10, cy=mode==="full"?20:short?(len+.2-1.15)/2:(len-1.2+.4)/2;
   const to=([x,y])=>rot?[w/2+(y-cy)*s,h/2-(x-cx)*s]:[w/2+(x-cx)*s,h/2+(y-cy)*s];
   const from=(px,py)=>{const a=(px-w/2)/s,b=(py-h/2)/s;return rot?[cx-b,cy+a]:[cx+a,cy+b]};
   return {w,h,s,len,rot,mode,to,from};
@@ -254,8 +254,10 @@ function drawCourt(c,v){
     c.setLineDash([.4,.4]);c.strokeStyle="#fff";c.strokeRect(8.5,-1,3,1);
     c.restore();
   }
-  c.strokeStyle=ink;c.lineWidth=.1;c.strokeRect(0,0,20,L);
-  c.beginPath();c.moveTo(0,20);c.lineTo(20,20);
+  c.strokeStyle=ink;c.lineWidth=.1;c.beginPath();
+  if(v.mode==="short"){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
+  else c.rect(0,0,20,L);
+  c.stroke();c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
   for(const y of [15.5,24.5])if(y<L){c.moveTo(-.15,y);c.lineTo(.6,y)}
   c.stroke();c.restore();
 }
@@ -348,7 +350,8 @@ const CONE_COLOR={naranja:["Naranja","#ff6a1f"],amarillo:["Amarillo","#ffe11a"],
 const ROTATES=["goal","hurdle","ladder","bench","mat"];
 const isMaterial=k=>MATERIAL.some(m=>m[0]===k);
 // Cuadros de texto: [nombre, color de la letra]
-const TEXT_COLOR={negro:["Negro","#111"],blanco:["Blanco","#fff"],azul:["Azul","#10338f"],verde:["Verde","#0f7040"]};
+const TEXT_COLOR={negro:["Negro","#111"],blanco:["Blanco","#fff"],azul:["Azul","#10338f"],verde:["Verde","#0f7040"],rojo:["Rojo","#d11f1f"]};
+const INK_COLORS=["negro","blanco","azul","verde"];
 const measure=document.createElement("canvas").getContext("2d");
 function textBox(v,it){
   const fs=Math.max(11,v.s*(v.mode==="full"?.9:.75)),font=`600 ${fs}px "Barlow",sans-serif`;
@@ -440,7 +443,33 @@ function sweep(v,lines,a,b,before){
     while((i=hitLine(v,lines,a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))>=0){before();lines.splice(i,1)}
   }
 }
-const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-1,Math.min(v.len+(v.mode==="full"?1:.5),y)))];
+// Portería a la que mira cada jugador: ataque a la de arriba, defensa a la contraria, portero hacia el campo
+function frontSpot(p,gap){
+  const gy=p.k==="att"||(p.k==="gk"&&p.y>20)?0:40,dx=10-p.x,dy=gy-p.y,d=Math.hypot(dx,dy)||1;
+  return [r2(p.x+dx/d*gap),r2(p.y+dy/d*gap)];
+}
+function nearestPlayer(items,ball,max){
+  let who=null,min=max;
+  for(const i of items){if(!PLAYERS.includes(i.k))continue;const d=dist([i.x,i.y],[ball.x,ball.y]);if(d<=min){who=i;min=d}}
+  return who;
+}
+// el portador apuntado en el balón manda, aunque otro jugador quede más cerca
+function holderOf(items,ball){
+  const h=items.find(i=>i.id===ball.holder&&PLAYERS.includes(i.k));
+  return h&&dist([h.x,h.y],[ball.x,ball.y])<1.8?h:nearestPlayer(items,ball,1.4);
+}
+function carry(ball,who,gap){ball.holder=who.id;[ball.x,ball.y]=frontSpot(who,gap)}
+const GAP=.95,drillGap=()=>D().view==="full"?.8:.7; // metros entre jugador y balón
+const balls=items=>items.filter(i=>i.k==="ball");
+// tras soltar o colocar una ficha en un entreno
+function settle(items,moved,gap){
+  for(const b of balls(items)){
+    if(moved===b)delete b.holder;
+    const who=holderOf(items,b);
+    if(who&&(moved===b||moved===who))carry(b,who,gap);
+  }
+}
+const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-1,Math.min(v.len+(v.mode==="full"?1:v.mode==="short"?-.3:.5),y)))];
 let penSeen=local.get("bm-pencil")===true;
 function pointer(cv,handlers){
   let id=null,type="";
@@ -478,10 +507,10 @@ const newSession=()=>({id:uid(),name:"Nueva sesión",date:today(),drills:[newDri
 function example(){
   const P=(k,label,x,y)=>({id:k+label,k,label,x,y});
   const L=(type,...pts)=>({type,pts});
-  const items=[P("att","LI",4,12),P("att","CE",10,13),P("att","LD",16,12),P("def","2",7,7.6),P("def","3",13,7.6),P("gk","P",10,1),P("ball","",10.8,12.4)];
-  const f1={items,lines:[L("pass",[10.8,12.4],[4.8,11.8]),L("run",[4,12],[5,10],[7.5,9.2])]};
-  const f2={items:clone(items),lines:[L("shot",[8,9.2],[9,.2])]};
-  Object.assign(f2.items[0],{x:7.5,y:9.2});Object.assign(f2.items[6],{x:8,y:9.4});
+  const items=[P("att","LI",4,12),P("att","CE",10,13),P("att","LD",16,12),P("def","2",7,7.6),P("def","3",13,7.6),P("gk","P",10,1),P("ball","",10,12.3)];
+  const f1={items,lines:[L("pass",[10,12.3],[4.8,11.8]),L("run",[4,12],[5,10],[7.5,9.2])]};
+  const f2={items:clone(items),lines:[L("shot",[7.7,8.5],[9,.2])]};
+  Object.assign(f2.items[0],{x:7.5,y:9.2});Object.assign(f2.items[6],{x:7.7,y:8.5});
   return {id:uid(),name:"Sesión de ejemplo",date:today(),drills:[{id:uid(),name:"Pase y penetración",min:15,obj:"Atacar el intervalo tras recibir",notes:"El central pasa al lateral izquierdo, que ataca el intervalo y lanza.\nVariante: el defensor decide si sale a 9 m.",view:"half",frames:[f1,f2]}]};
 }
 
@@ -632,7 +661,7 @@ function inkSwatch(k,onpick){
 }
 {
   const r=document.createElement("div"),t=document.createElement("span");r.className="row";t.className="hint";t.textContent="Color del lápiz";r.append(t);
-  for(const k of Object.keys(TEXT_COLOR))r.append(inkSwatch(k,()=>{tool="ink";sel=null;drop(null);refresh()}));
+  for(const k of INK_COLORS)r.append(inkSwatch(k,()=>{tool="ink";sel=null;drop(null);refresh()}));
   $("d-ink").append(r);
 }
 // opciones del cono: se aplican a los que se coloquen a continuación
@@ -731,14 +760,14 @@ pointer($("editor"),{
     if(tool==="ink"){
       sel=null;
       if(writes(e))drag={ink:{type:"ink",c:inkColor,pts:[inkPt(ev,px,py)]}};
-      else if(hit){sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py]}}
+      else if(hit){sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py],balls:balls(f.items).filter(b=>holderOf(f.items,b)===hit)}}
     }else if(tool==="erase"){
       drag={erase:{hit,start:[px,py],last:[px,py],moved:false,done:false}};
       if(!hit)eraseLines([px,py],[px,py]);
     }else if(LINES.includes(tool)){
       drag={line:{type:tool,c:lineColor,pts:[hit&&tool!=="free"&&hit.k!=="text"?[hit.x,hit.y]:p]},start:[px,py]};
     }else if(hit){
-      sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py]};
+      sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py],balls:balls(f.items).filter(b=>holderOf(f.items,b)===hit)};
     }else if(tool==="text"){
       sel=null;drag={newText:p};
     }else if(tool!=="move"){
@@ -747,7 +776,7 @@ pointer($("editor"),{
       let n=1;while(all.some(x=>x.label===String(n)))n++;
       const it={id:uid(),k:tool,label:tool==="att"||tool==="def"?String(n):tool==="gk"?"P":"",x:p[0],y:p[1]};
       if(tool==="cone"){it.size=coneSize;it.c=coneColor}
-      f.items.push(it);sel=null;save();
+      f.items.push(it);settle(f.items,it,drillGap());sel=null;save();
     }else sel=null;
     refresh();
   },
@@ -762,7 +791,8 @@ pointer($("editor"),{
       if(drag.line.type==="pass")drag.line.pts=[pts[0],p];
       else if(dist(pts[pts.length-1],p)>(drag.line.type==="free"?.08:.2))pts.push(p)}
     else{if(!drag.moved){if(dist(drag.start,[px,py])<4)return;snapshot();drag.moved=true}
-      [drag.item.x,drag.item.y]=clampPt(ev,[p[0]+drag.dx,p[1]+drag.dy])}
+      [drag.item.x,drag.item.y]=clampPt(ev,[p[0]+drag.dx,p[1]+drag.dy]);
+      for(const b of drag.balls||[])carry(b,drag.item,drillGap())}
     render();
   },
   up(){
@@ -774,7 +804,7 @@ pointer($("editor"),{
     if(drag.newText){const pos=drag.newText;drag=null;refresh();openText(pos);return}
     if(drag.line){const p=drag.line.pts;
       if(p.length>1&&p.reduce((a,x,i)=>i?a+dist(x,p[i-1]):0,0)>.7){snapshot();F().lines.push({type:drag.line.type,c:drag.line.c,pts:simplify(p,drag.line.type==="free"?.06:.28)});save()}
-    }else if(drag.moved)save();
+    }else if(drag.moved){if(!drag.balls?.length)settle(F().items,drag.item,drillGap());save()}
     drag=null;refresh();
   }
 });
@@ -795,15 +825,23 @@ $("sel-del").onclick=()=>{snapshot();F().items=F().items.filter(i=>i.id!==sel);s
 
 // Un paso nuevo coloca cada ficha donde termina su flecha
 function advance(f){
-  const items=clone(f.items);
+  const items=clone(f.items),had=new Map(balls(items).map(b=>[b,holderOf(items,b)])),thrown=new Map();
   for(const l of f.lines){
     if(l.type==="free"||l.type==="ink")continue;
-    const balls=l.type==="pass"||l.type==="shot";
-    const near=items.filter(i=>balls?i.k==="ball":PLAYERS.includes(i.k)).map(i=>[dist([i.x,i.y],l.pts[0]),i]).sort((a,b)=>a[0]-b[0])[0];
+    const isBall=l.type==="pass"||l.type==="shot";
+    const near=items.filter(i=>isBall?i.k==="ball":PLAYERS.includes(i.k)).map(i=>[dist([i.x,i.y],l.pts[0]),i]).sort((a,b)=>a[0]-b[0])[0];
     if(!near||near[0]>1.6)continue;
     const it=near[1],end=l.pts[l.pts.length-1];
-    if(l.type==="dribble"){const b=items.find(i=>i.k==="ball"&&dist([i.x,i.y],[it.x,it.y])<2);if(b){b.x=r2(b.x+end[0]-it.x);b.y=r2(b.y+end[1]-it.y)}}
-    it.x=end[0];it.y=end[1];
+    it.x=end[0];it.y=end[1];if(isBall)thrown.set(it,l.type);
+  }
+  // el balón acaba delante de quien lo recibe o lo lleva; tras un lanzamiento queda suelto
+  for(const [b,before] of had){
+    const t=thrown.get(b);
+    if(t==="shot"){delete b.holder;continue}
+    // pasar y correr: si el receptor ya se ha movido, el balón se va con él
+    let who=before;
+    if(t==="pass"){const was=nearestPlayer(f.items,b,1.6);who=nearestPlayer(items,b,1.6)||(was&&items.find(i=>i.id===was.id))}
+    if(who)carry(b,who,drillGap());
   }
   return {items,lines:[]};
 }
@@ -845,10 +883,10 @@ $("png").hidden=$("exp").hidden=!!window.claude;
 if(window.claude)claude.use("downloads").then(d=>{downloads=d;$("png").hidden=$("exp").hidden=!d});
 $("png").onclick=()=>{
   if(!ready)return;
-  const d=D(),W=1200,H=d.view==="full"?2200:1250,cv=document.createElement("canvas");cv.width=W;cv.height=H+90;
-  const c=cv.getContext("2d");c.fillStyle="#0b2447";c.fillRect(0,0,W,cv.height);
-  c.fillStyle="#fff";c.font='700 46px "Barlow Condensed",sans-serif';c.fillText(`${d.name} · ${d.min} min · paso ${fi+1}`,30,60,W-60);
-  c.translate(0,90);const v=makeView(W,H,d.view);v.plain=true;v.white=whiteCourt;drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
+  // solo la pista, sin título: la imagen tiene las proporciones de la pista
+  const d=D(),W=1200,H=Math.round(W*(d.view==="full"?42.4:21.6)/20.6),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#2a67a8";c.fillRect(0,0,W,H);
+  const v=makeView(W,H,d.view);v.plain=true;v.white=whiteCourt;drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
   cv.toBlob(b=>{if(b)offer(b,name,"Imagen guardada");else toast("No se pudo crear la imagen")},"image/png");
 };
@@ -879,7 +917,7 @@ function cleanSession(x){
   if(!x||!Array.isArray(x.drills))return null;
   const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),min:Math.max(0,Math.min(240,num(+d?.min))),obj:str(d?.obj,140),notes:str(d?.notes,3000),view:d?.view==="full"?"full":"half",
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
-      items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(i.k==="cone"?{size:Object.hasOwn(CONE_SIZE,i.size)?i.size:"m",c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
+      items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(i.k==="cone"?{size:Object.hasOwn(CONE_SIZE,i.size)?i.size:"m",c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
       lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]])}))}))}));
   return drills.length?{id:id(x.id),name:str(x.name,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),drills}:null;
 }
@@ -925,17 +963,23 @@ function lineup(mode,sys,seven){
   const att=[["EI",.9,2.2],["LI",4,11.8],["CE",10,12.8],["LD",16,11.8],["ED",19.1,2.2],["PI",9.9,8.3]];
   const it=[...DEF[sys].map(([x,y],i)=>mk("def",String(i+1),x,y)),mk("gk","P",10,1),...att.map(a=>mk("att",...a))];
   if(mode==="full")it.push(mk("gk","P",10,39));
-  it.push({id:"ball",k:"ball",label:"",x:10.9,y:12.2});
+  const ball={id:"ball",k:"ball",label:"",x:10.9,y:12.2};it.push(ball);
+  carry(ball,it.find(i=>i.k==="att"&&i.label==="CE"),GAP);
   return seven?setSeven(it,mode,true):it;
 }
 let B=local.get("bm-pizarra");
 if(!B||!Array.isArray(B.items)||!Array.isArray(B.lines))B={mode:"half",sys:"6-0",items:lineup("half","6-0"),lines:[]};
 const bsave=()=>local.set("bm-pizarra",B);
+// pizarras guardadas antes: nada por debajo de la media pista corta y balón bien orientado
+{
+  if(B.mode!=="full")for(const i of B.items)i.y=Math.min(i.y,15.7);
+  for(const b of balls(B.items)){const who=holderOf(B.items,b);if(who)carry(b,who,GAP)}
+}
 function bsnap(){bhist.push(JSON.stringify(B));if(bhist.length>50)bhist.shift()}
 function brender(){
   if($("pizarra").hidden)return;
   const {c,w,h}=fit($("board"));if(!w)return;
-  bv=makeView(w,h,B.mode);drawCourt(c,bv);
+  bv=makeView(w,h,B.mode==="full"?"full":"short");drawCourt(c,bv);
   B.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,bv,l));if(bdrag&&bdrag.line)drawLine(c,bv,bdrag.line);
   B.items.forEach(i=>drawItem(c,bv,i,bdrag&&bdrag.item===i));
   B.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,bv,l));if(bdrag?.ink)drawLine(c,bv,bdrag.ink);
@@ -957,27 +1001,20 @@ let drawOn=local.get("bm-lineas")!==false;
 const toggle=document.createElement("button");toggle.id="b-lines";
 toggle.onclick=()=>{drawOn=!drawOn;local.set("bm-lineas",drawOn);bui()};
 $("pens").prepend(toggle);
-// El balón lo tiene el jugador más cercano, si está a menos de 1,4 m
+// Lleva el balón quien lo recibió; si está suelto, el jugador más cercano a menos de 1,4 m
 function carrier(items){
-  const ball=items.find(i=>i.k==="ball");if(!ball)return{};
-  let who=null,min=1.4;
-  for(const i of items){if(!PLAYERS.includes(i.k))continue;const d=dist([i.x,i.y],[ball.x,ball.y]);if(d<=min){who=i;min=d}}
-  return {ball,who};
+  const ball=items.find(i=>i.k==="ball");
+  return ball?{ball,who:holderOf(items,ball)}:{};
 }
-// Pase con dos toques: el balón va junto al jugador, por el lado en que él quede como el más cercano
+// Pase con dos toques
 let lastTap={id:null,t:0};
 function passTo(who){
-  const ball=B.items.find(i=>i.k==="ball");if(!ball||carrier(B.items).who===who)return;
-  const others=B.items.filter(i=>i!==who&&PLAYERS.includes(i.k));
-  const spots=[[.9,-.6],[-.9,-.6],[.9,.6],[-.9,.6],[0,-1.08],[0,1.08],[1.08,0],[-1.08,0]]
-    .map(([dx,dy])=>clampPt(bv,[who.x+dx,who.y+dy]));
-  const gap=q=>Math.min(99,...others.map(o=>dist([o.x,o.y],q)))-dist([who.x,who.y],q);
-  const spot=spots.find(q=>gap(q)>.1)||spots.sort((a,b)=>gap(b)-gap(a))[0];
-  bhist.push(JSON.stringify(B));[ball.x,ball.y]=spot;
+  const {ball,who:now}=carrier(B.items);if(!ball||now===who)return;
+  bhist.push(JSON.stringify(B));carry(ball,who,GAP);
 }
 // Modo lápiz: sus colores sustituyen a los de las líneas
 let inkOn=false;
-for(const k of Object.keys(TEXT_COLOR))$("inks").append(inkSwatch(k,()=>bui()));
+for(const k of INK_COLORS)$("inks").append(inkSwatch(k,()=>bui()));
 $("b-erase").onclick=()=>{pen.type=pen.type==="erase"&&!inkOn?"free":"erase";inkOn=false;bui()};
 $("b-ink").onclick=()=>{inkOn=!inkOn;if(inkOn&&pen.type==="erase")pen.type="free";bui();toast(inkOn?"Lápiz activado: escribe en la pista":"Lápiz desactivado")};
 function eraseSweep(a,b){sweep(bv,B.lines,a,b,()=>{if(!bdrag.done){bsnap();bdrag.done=true}})}
@@ -990,7 +1027,7 @@ pointer($("board"),{
     else if(hit){
       bdrag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],before:JSON.stringify(B),start:[px,py]};
       const {ball,who}=carrier(B.items);
-      if(who===hit)bdrag.ball={it:ball,dx:ball.x-hit.x,dy:ball.y-hit.y};
+      if(who===hit)bdrag.ball=ball;
     }
     else if(drawOn&&!inkOn)bdrag={line:{type:pen.type,color:pen.color,w:.16,pts:[p]}};
     brender();
@@ -1002,7 +1039,7 @@ pointer($("board"),{
     else if(bdrag.item&&!bdrag.moved&&dist(bdrag.start,[px,py])<8)return; // temblor del dedo: sigue siendo un toque
     else{const p=clampPt(bv,bv.from(px,py));
       if(bdrag.item){[bdrag.item.x,bdrag.item.y]=clampPt(bv,[p[0]+bdrag.dx,p[1]+bdrag.dy]);bdrag.moved=true;
-        const b=bdrag.ball;if(b)[b.it.x,b.it.y]=clampPt(bv,[bdrag.item.x+b.dx,bdrag.item.y+b.dy])}
+        if(bdrag.ball)carry(bdrag.ball,bdrag.item,GAP)}
       else if(dist(bdrag.line.pts[bdrag.line.pts.length-1],p)>.12)bdrag.line.pts.push(p)}
     brender();
   },
@@ -1018,26 +1055,25 @@ pointer($("board"),{
       }
     }
     else if(bdrag.moved){lastTap={id:null,t:0};bhist.push(bdrag.before);
-      // un balón soltado encima de un jugador se aparta un poco para poder tocar a ambos
-      const {ball,who}=carrier(B.items);
-      if(bdrag.item===ball&&who&&dist([who.x,who.y],[ball.x,ball.y])<1)[ball.x,ball.y]=clampPt(bv,[who.x+(who.x>19?-.9:.9),who.y-.6]);
+      // al soltar: balón (o jugador junto a un balón suelto) queda orientado a portería
+      if(!bdrag.ball)settle(B.items,bdrag.item,GAP);
     }
     bdrag=null;bsave();bui();
   }
 });
-$("b-undo").onclick=()=>{if(bhist.length){B=JSON.parse(bhist.pop());bsave();bui()}};
+$("b-undo").onclick=()=>{if(bhist.length){B=JSON.parse(bhist.pop());bsave();rotate();bui()}};
 $("b-clear").onclick=()=>{if(B.lines.length){bsnap();B.lines=[];bsave();bui()}};
 const reset=(mode,sys)=>{bsnap();B={mode,sys,seven:B.seven,items:lineup(mode,sys,B.seven),lines:[]};bsave();bui()};
-$("b-seven").onclick=()=>{bsnap();B.seven=!B.seven;B.items=setSeven(B.items,B.mode,B.seven);bsave();bui()};
+$("b-seven").onclick=()=>{bsnap();B.seven=!B.seven;const had=carrier(B.items);B.items=setSeven(B.items,B.mode,B.seven);if(had.who&&B.items.includes(had.who))carry(had.ball,had.who,GAP);bsave();bui()};
 $("b-reset").onclick=()=>reset(B.mode,B.sys);
 // Reiniciar: media pista, ataque 3:3, defensa 6:0 y sin trazos. Se puede deshacer
 $("b-restart").onclick=()=>{
   bsnap();B={mode:"half",sys:"6-0",seven:false,items:lineup("half","6-0"),lines:[]};
-  inkOn=false;pen.type="free";lastTap={id:null,t:0};menu(false);bsave();bui();toast("Posición inicial. Puedes deshacerlo");
+  inkOn=false;pen.type="free";lastTap={id:null,t:0};menu(false);bsave();rotate();bui();toast("Posición inicial. Puedes deshacerlo");
 };
 $("b-def").onchange=e=>reset(B.mode,e.target.value);
-$("b-half").onclick=()=>{if(B.mode!=="half")reset("half",B.sys)};
-$("b-full").onclick=()=>{if(B.mode!=="full")reset("full",B.sys)};
+$("b-half").onclick=()=>{if(B.mode!=="half"){reset("half",B.sys);rotate()}};
+$("b-full").onclick=()=>{if(B.mode!=="full"){reset("full",B.sys);rotate()}};
 
 /* Reloj del minuto: aviso a falta de 10 s */
 let left=60,endAt=0,iv=null,audio=null,warned=false;
@@ -1078,14 +1114,20 @@ $("board").addEventListener("pointerdown",()=>menu(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")menu(false)});
 
 /* ---------- Pantalla girada (móvil y tablet) ---------- */
-let docked=[];
+let docked=[],wasLand=false;
+// columna lateral: pantalla apaisada, o pista completa en una tablet vertical
+function wantDock(){
+  const touch=matchMedia("(pointer:coarse)").matches;
+  if(innerWidth>innerHeight)return touch||innerHeight<=520;
+  return touch&&innerWidth>=700&&!$("pizarra").hidden&&B.mode==="full";
+}
 // lleva los botones del modo actual a la columna lateral, o los devuelve a su sitio
 function dock(){
   for(const [el,mark] of docked)mark.replaceWith(el);
   docked=[];
-  const land=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
+  const land=wasLand=wantDock();
   document.body.classList.toggle("land",land);
-  if(!land)return;
+  if(!land){document.body.classList.remove("hide");maxLabel();return}
   const board=!$("pizarra").hidden;
   const els=board?[document.querySelector("nav"),$("reloj"),document.querySelector(".quick")]
     :[document.querySelector("nav"),$("selbar"),$("toolbar"),$("undo-row"),$("steps-row")];
@@ -1094,9 +1136,8 @@ function dock(){
 function maxLabel(){const h=document.body.classList.contains("hide");$("b-max").textContent=h?"⛶":"⛶ Ampliar";$("b-max").setAttribute("aria-label",h?"Mostrar los botones":"Ocultar los botones");$("b-max").setAttribute("aria-pressed",h)}
 $("b-max").onclick=()=>{document.body.classList.toggle("hide");drop(null);menu(false);maxLabel()};
 maxLabel();
-let wasLand=false;
 function rotate(){
-  const land=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
+  const land=wantDock();
   if(land===wasLand)return;
   wasLand=land;drop(null);menu(false);
   if(!land){document.body.classList.remove("hide");maxLabel()}
@@ -1116,7 +1157,6 @@ $("tab-pizarra").onclick=()=>nav(true);$("tab-entrenos").onclick=()=>nav(false);
 addEventListener("hashchange",()=>show(location.hash==="#pizarra"));
 const ro=new ResizeObserver(()=>{render();brender()});ro.observe($("editor-stage"));ro.observe($("board-stage"));
 document.fonts?.ready.then(()=>{render();brender()});
-wasLand=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
 show(location.hash==="#pizarra");
 paintTeams();
 load();
