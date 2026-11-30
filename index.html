@@ -109,6 +109,8 @@ body.land #side #steps-row{grid-template-columns:1fr 1fr}
 body.land #side #step-n{order:-1;font-size:14px}
 body.land.hide #b-max{top:auto;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);min-height:28px;min-width:44px;padding:2px 8px;opacity:.6}
 body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-area-inset-top,0px));left:calc(6px + env(safe-area-inset-left,0px));min-height:36px;padding:4px 10px;opacity:.85}
+/* al arrastrar por la pista no se debe seleccionar el texto de los botones */
+#pizarra,#side,header,#toolbar,#b-max{user-select:none;-webkit-user-select:none}
 #textpanel{position:fixed;z-index:18;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));width:min(440px,calc(100% - 24px));background:var(--panel);border:2px solid var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #textpanel textarea{font-size:16px;resize:none}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:20;max-width:90%}
@@ -225,14 +227,19 @@ function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout
 const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 
 /* ---------- Pista (coordenadas en metros: x 0..20, y 0..40, portería arriba en y=0) ---------- */
-function makeView(w,h,mode){
-  const short=mode==="short",len=mode==="full"?40:short?16:20, rot=mode==="full"&&w>h;
-  const bw=short?20.3:20+.6, bh=len+(mode==="full"?2.4:short?1.35:1.6);
-  const vw=rot?bh:bw, vh=rot?bw:bh, s=Math.min(w/vw,h/vh);
-  const cx=10, cy=mode==="full"?20:short?(len+.2-1.15)/2:(len-1.2+.4)/2;
+function makeView(w,h,mode,need=13.6){
+  const short=mode==="short", rot=mode==="full"&&w>h;
+  let len=mode==="full"?40:short?16:20;
+  const wide=short&&w>h; // media pista de tiempo muerto en apaisado
+  const bw=wide?20.12:short?20.3:20+.6, bh=len+(mode==="full"?2.4:short?1.35:1.6);
+  const vw=rot?bh:bw, vh=rot?bw:bh, s=wide?Math.min(w/bw,h/(Math.min(need,16)+1.3)):Math.min(w/vw,h/vh);
+  // apaisado: campo cerrado y casi pegado a los bordes; se acorta por abajo lo que no quepa (nunca las fichas)
+  const crop=wide&&h/s<bh;
+  if(crop)len=Math.min(16,h/s-1.3);
+  const cx=10, cy=crop?h/(2*s)-1.15:mode==="full"?20:short?(len+.2-1.15)/2:(len-1.2+.4)/2;
   const to=([x,y])=>rot?[w/2+(y-cy)*s,h/2-(x-cx)*s]:[w/2+(x-cx)*s,h/2+(y-cy)*s];
   const from=(px,py)=>{const a=(px-w/2)/s,b=(py-h/2)/s;return rot?[cx-b,cy+a]:[cx+a,cy+b]};
-  return {w,h,s,len,rot,mode,to,from};
+  return {w,h,s,len,crop,wide,rot,mode,to,from};
 }
 function drawCourt(c,v){
   c.save();
@@ -255,7 +262,7 @@ function drawCourt(c,v){
     c.restore();
   }
   c.strokeStyle=ink;c.lineWidth=.1;c.beginPath();
-  if(v.mode==="short"){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
+  if(v.mode==="short"&&!v.wide){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
   else c.rect(0,0,20,L);
   c.stroke();c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
   for(const y of [15.5,24.5])if(y<L){c.moveTo(-.15,y);c.lineTo(.6,y)}
@@ -469,7 +476,7 @@ function settle(items,moved,gap){
     if(who&&(moved===b||moved===who))carry(b,who,gap);
   }
 }
-const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-1,Math.min(v.len+(v.mode==="full"?1:v.mode==="short"?-.3:.5),y)))];
+const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-1,Math.min(v.len+(v.mode==="full"?1:v.mode==="short"?(v.crop?-.6:-.3):.5),y)))];
 let penSeen=local.get("bm-pencil")===true;
 function pointer(cv,handlers){
   let id=null,type="";
@@ -979,7 +986,9 @@ function bsnap(){bhist.push(JSON.stringify(B));if(bhist.length>50)bhist.shift()}
 function brender(){
   if($("pizarra").hidden)return;
   const {c,w,h}=fit($("board"));if(!w)return;
-  bv=makeView(w,h,B.mode==="full"?"full":"short");drawCourt(c,bv);
+  // lo que haya más abajo (ficha o trazo) siempre queda dentro de la imagen
+  const need=Math.max(13.6,...B.items.map(i=>i.y+.58),...B.lines.flatMap(l=>l.pts.map(p=>p[1])));
+  bv=makeView(w,h,B.mode==="full"?"full":"short",need);drawCourt(c,bv);
   B.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,bv,l));if(bdrag&&bdrag.line)drawLine(c,bv,bdrag.line);
   B.items.forEach(i=>drawItem(c,bv,i,bdrag&&bdrag.item===i));
   B.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,bv,l));if(bdrag?.ink)drawLine(c,bv,bdrag.ink);
