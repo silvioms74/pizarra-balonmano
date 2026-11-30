@@ -247,7 +247,7 @@ function drawCourt(c,v){
   const o=v.to([0,0]),ex=v.to([1,0]),ey=v.to([0,1]);
   c.transform(ex[0]-o[0],ex[1]-o[1],ey[0]-o[0],ey[1]-o[1],o[0],o[1]);
   const L=v.len;
-  c.fillStyle=v.white?"#fff":"#2a67a8";c.fillRect(0,0,20,L);
+  c.fillStyle=v.white?"#fff":"#5c97cf";c.fillRect(0,0,20,L);
   const ends=v.mode==="full"?[0,1]:[0];
   for(const e of ends){
     c.save();if(e){c.translate(0,40);c.scale(1,-1)}
@@ -336,7 +336,7 @@ function strokeLine(c,v,l,color,pad){
     poly(c,z);c.stroke();
   }else if(l.type==="shot"){
     c.lineWidth=w*3+pad;poly(c,p);c.stroke();
-    if(!pad){c.lineWidth=w;c.strokeStyle=v.white?"#fff":"#2a67a8";poly(c,p);c.stroke();c.strokeStyle=color}
+    if(!pad){c.lineWidth=w;c.strokeStyle=v.white?"#fff":"#5c97cf";poly(c,p);c.stroke();c.strokeStyle=color}
     c.lineWidth=w+pad;
   }else{
     if(l.type==="pass")c.setLineDash([v.s*.45,v.s*.35]);
@@ -895,7 +895,7 @@ $("png").onclick=()=>{
   if(!ready)return;
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
   const d=D(),W=1200,H=Math.round(W*(d.view==="full"?40.8:20.8)/20.6),cv=document.createElement("canvas");cv.width=W;cv.height=H;
-  const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#2a67a8";c.fillRect(0,0,W,H);
+  const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#5c97cf";c.fillRect(0,0,W,H);
   const v=makeView(W,H,d.view);v.plain=true;v.white=whiteCourt;drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
   cv.toBlob(b=>{if(b)offer(b,name,"Imagen guardada");else toast("No se pudo crear la imagen")},"image/png");
