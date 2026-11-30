@@ -346,9 +346,16 @@ function strokeLine(c,v,l,color,pad){
   if(l.type==="block"){
     c.beginPath();c.moveTo(end[0]-Math.sin(ang)*h*.8,end[1]+Math.cos(ang)*h*.8);c.lineTo(end[0]+Math.sin(ang)*h*.8,end[1]-Math.cos(ang)*h*.8);c.stroke();
   }else if(l.type!=="free"){
-    c.beginPath();c.moveTo(end[0]+Math.cos(ang)*h*.35,end[1]+Math.sin(ang)*h*.35);
-    for(const s of [-1,1])c.lineTo(end[0]-Math.cos(ang+s*.5)*h,end[1]-Math.sin(ang+s*.5)*h);
-    c.closePath();c.fill();if(pad){c.lineWidth=pad;c.stroke()}
+    const head=(tip,a)=>{
+      c.beginPath();c.moveTo(tip[0]+Math.cos(a)*h*.35,tip[1]+Math.sin(a)*h*.35);
+      for(const s of [-1,1])c.lineTo(tip[0]-Math.cos(a+s*.5)*h,tip[1]-Math.sin(a+s*.5)*h);
+      c.closePath();c.fill();if(pad){c.lineWidth=pad;c.stroke()}
+    };
+    head(end,ang);
+    if(l.type==="double"){ // segunda punta en el arranque, mirando hacia fuera
+      let j=1;while(j<p.length-1&&dist(p[j],p[0])<v.s*.5)j++;
+      head(p[0],Math.atan2(p[0][1]-p[j][1],p[0][0]-p[j][0]));
+    }
   }
   c.restore();
 }
@@ -362,7 +369,7 @@ const ROTATES=["goal","hurdle","ladder","bench","mat"];
 const isMaterial=k=>MATERIAL.some(m=>m[0]===k);
 // Cuadros de texto: [nombre, color de la letra]
 const TEXT_COLOR={negro:["Negro","#111"],blanco:["Blanco","#fff"],azul:["Azul","#10338f"],verde:["Verde","#0f7040"],rojo:["Rojo","#d11f1f"]};
-const INK_COLORS=["negro","blanco","azul","verde"];
+const INK_COLORS=["negro","blanco","azul","verde","rojo"];
 const measure=document.createElement("canvas").getContext("2d");
 function textBox(v,it){
   const fs=Math.max(11,v.s*(v.mode==="full"?.9:.75)),font=`600 ${fs}px "Barlow",sans-serif`;
@@ -578,6 +585,7 @@ const TOOLS=[
  ["mat","Colchoneta",icon('<rect x="5" y="2" width="20" height="12" fill="#6b4fc4"/><path d="M12 2v12M18 2v12"/>')],
  ["run","Carrera",icon('<path d="M2 8h24M21 3l5 5-5 5"/>')],
  ["pass","Pase",icon('<path d="M2 8h22" stroke-dasharray="4 3"/><path d="M21 3l5 5-5 5"/>')],
+ ["double","Doble punta",icon('<path d="M3 8h24M8 3L3 8l5 5M22 3l5 5-5 5"/>')],
  ["dribble","Bote",icon('<path d="M2 8q3-7 6 0t6 0t6 0h6M21 3l5 5-5 5"/>')],
  ["shot","Tiro",icon('<path d="M2 5h20M2 11h20M20 2l7 6-7 6"/>')],
  ["block","Bloqueo",icon('<path d="M2 8h22M25 2v12"/>')],
@@ -587,7 +595,7 @@ const TOOLS=[
  ["erase","Goma",icon('<path d="M10 13l-5-5 9-6 8 6-7 5zM8 15h18"/>')]
 ];
 const HINTS={move:"Arrastra una ficha o material. Tócalo para quitarlo o girarlo.",erase:"Arrastra para borrar trazos. Toca una ficha para quitarla.",token:"Toca la pista para colocar. Arrastra una ficha existente para moverla.",line:"Arrastra sobre la pista para dibujar. La flecha puede ser curva."};
-const LINES=["run","pass","dribble","shot","block","free"];
+const LINES=["run","double","pass","dribble","shot","block","free"];
 // Botones agrupados en menús desplegables
 const byKey=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
 const GROUPS=[
@@ -837,7 +845,7 @@ $("sel-del").onclick=()=>{snapshot();F().items=F().items.filter(i=>i.id!==sel);s
 function advance(f){
   const items=clone(f.items),had=new Map(balls(items).map(b=>[b,holderOf(items,b)])),thrown=new Map();
   for(const l of f.lines){
-    if(l.type==="free"||l.type==="ink")continue;
+    if(l.type==="free"||l.type==="double"||l.type==="ink")continue;
     const isBall=l.type==="pass"||l.type==="shot";
     const near=items.filter(i=>isBall?i.k==="ball":PLAYERS.includes(i.k)).map(i=>[dist([i.x,i.y],l.pts[0]),i]).sort((a,b)=>a[0]-b[0])[0];
     if(!near||near[0]>1.6)continue;
@@ -1007,7 +1015,7 @@ function bui(){
   $("b-erase").setAttribute("aria-pressed",pen.type==="erase"&&!inkOn);$("b-clear").disabled=!B.lines.length;$("b-def").value=B.sys;$("b-seven").setAttribute("aria-pressed",!!B.seven);$("b-undo").disabled=!bhist.length;brender();
 }
 for(const [col_,name] of PENS){const b=document.createElement("button");b.className="swatch";b.dataset.c=col_;b.title=name;b.setAttribute("aria-label","Rotulador "+name);const i=document.createElement("i");i.style.background=col_;b.append(i);b.onclick=()=>{pen.color=col_;if(pen.type==="erase")pen.type="free";bui()};$("pens").append(b)}
-for(const [t,name] of [["free","Libre"],["run","Flecha"],["pass","Pase"]]){const b=document.createElement("button");b.dataset.t=t;b.textContent=name;b.onclick=()=>{pen.type=t;inkOn=false;bui()};$("ptypes").append(b)}
+for(const [t,name] of [["free","Libre"],["run","Flecha"],["double","Doble punta"],["pass","Pase"]]){const b=document.createElement("button");b.dataset.t=t;b.textContent=name;b.onclick=()=>{pen.type=t;inkOn=false;bui()};$("ptypes").append(b)}
 // Interruptor de líneas: apagado, el dedo solo mueve fichas
 let drawOn=local.get("bm-lineas")!==false;
 const toggle=document.createElement("button");toggle.id="b-lines";
