@@ -53,7 +53,6 @@ h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-s
 #total{font:700 20px var(--display);font-variant-numeric:tabular-nums}
 .hint,#estado{color:var(--muted);font-size:13px;margin:0}
 @media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section:nth-child(2){order:-1}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/21.6;margin-inline:-12px}#editor-stage[data-view="full"]{height:82vh}}
-@media (max-width:1000px) and (orientation:landscape){#editor-stage[data-view]{height:calc(100vh - 16px);aspect-ratio:auto;min-height:0;margin-inline:0;flex:none}}
 
 #pizarra{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #board-stage{flex:1;margin-inline:-12px}
@@ -77,19 +76,36 @@ label.inline{flex-direction:row;align-items:center;gap:6px}label.inline select{w
 .teams label{flex-direction:row;align-items:center;gap:5px}.teams select{width:auto;padding:6px 4px;min-height:38px}.teams i{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);flex:none}
 #reloj{font:700 28px/1 var(--display);font-variant-numeric:tabular-nums;min-width:84px}
 #reloj.fin{background:var(--warn);color:var(--panel);border-color:var(--warn)}
-@media (max-height:520px) and (orientation:landscape){
-body.board #app{display:grid;grid-template-columns:minmax(0,1fr) 92px;grid-template-rows:auto 1fr;gap:6px;padding-block:4px}
-body.board header{grid-column:2;grid-row:1;flex-direction:column;align-items:stretch;gap:4px}
-body.board nav{flex-direction:column;gap:4px}
-body.board nav button{font-size:15px;padding:3px;min-height:34px;line-height:1.1}
-body.board #reloj{margin:0;min-width:0;min-height:36px;font-size:24px;padding:2px}
-body.board #pizarra{display:contents}
-#board-stage{grid-column:1;grid-row:1/3;margin:0;min-height:0}
-.quick{grid-column:2;grid-row:2;display:grid;grid-template-columns:1fr 1fr;align-content:end;min-height:0;overflow:auto}
-.quick button{min-height:34px;padding:2px;margin:0}
-.quick .swatch{width:100%}
-.quick #b-lines,.quick #b-undo,.quick #b-menu{grid-column:1/-1;font-size:14px}
-}
+/* Pantalla girada: la pista usa todo el alto y los botones van en una columna lateral que se puede ocultar */
+#side,#b-max{display:none}
+body.land{--side:116px}
+body.land.hide{--side:0px}
+body.land #app{visibility:hidden}
+body.land #board-stage,body.land #editor-stage{visibility:visible;position:fixed;z-index:5;margin:0;height:auto;min-height:0;aspect-ratio:auto;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:calc(var(--side) + env(safe-area-inset-right,0px));background:var(--bg)}
+body.land #editor-stage[data-view]{height:auto;aspect-ratio:auto;margin:0}
+body.land #menu{visibility:visible}
+body.land #side{display:flex;flex-direction:column;gap:4px;position:fixed;z-index:8;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);right:0;width:calc(var(--side) + env(safe-area-inset-right,0px));padding:4px;padding-right:calc(4px + env(safe-area-inset-right,0px));overflow-y:auto;background:var(--bg)}
+body.land.hide #side{display:none}
+body.land #side>*{flex:none}
+body.land #side button{min-height:34px;padding:3px 4px;font-size:14px;line-height:1.15}
+body.land #side nav{flex-direction:column;gap:4px}
+body.land #side #reloj{margin:0;min-width:0;font-size:24px}
+body.land #side .row,body.land #side .quick{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+body.land #side #tools .tool{max-width:none;min-width:0;min-height:44px;font-size:11px;line-height:1.05}
+body.land #side .quick .swatch{width:100%}
+body.land #side #b-lines,body.land #side #b-undo,body.land #side #b-menu,body.land #side #step-n,body.land #side #step-add,body.land #side #step-del,body.land #side #play,body.land #side #png{grid-column:1/-1;margin:0;text-align:center}
+body.land #side #play{margin:0}
+body.land #side #toolbar{position:static}
+body.land #side .drop{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:auto;right:calc(var(--side) + env(safe-area-inset-right,0px));width:min(330px,60vw);max-height:none;align-content:flex-start}
+body.land #side .drop .row{display:flex}
+body.land #side .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.land #side button{min-width:0;overflow:hidden}
+body.land #side #undo-row button{font-size:12px;padding:2px}
+body.land #side #undo-row>*{grid-column:1/-1;margin:0}
+body.land #side #steps-row{grid-template-columns:1fr 1fr}
+body.land #side #step-n{order:-1;font-size:14px}
+body.land.hide #b-max{top:auto;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);min-height:28px;min-width:44px;padding:2px 8px;opacity:.6}
+body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-area-inset-top,0px));left:calc(6px + env(safe-area-inset-left,0px));min-height:36px;padding:4px 10px;opacity:.85}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:20;max-width:90%}
 </style>
 
@@ -134,12 +150,12 @@ body.board #pizarra{display:contents}
     </div>
     <div class="stage" id="editor-stage"><canvas id="editor" aria-label="Pista para dibujar el ejercicio"></canvas></div>
     <div class="row" id="selbar" hidden><button id="sel-rot">Girar</button><button id="sel-del">Quitar</button></div>
-    <div class="row">
+    <div class="row" id="steps-row">
       <button id="step-prev" aria-label="Paso anterior">‹</button><strong id="step-n"></strong><button id="step-next" aria-label="Paso siguiente">›</button>
       <button id="step-add">Añadir paso</button><button id="step-del">Quitar paso</button>
       <button id="play" class="sp">▶ Animar</button><button id="png">Guardar imagen</button>
     </div>
-    <div class="row">
+    <div class="row" id="undo-row">
       <button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="clear">Limpiar</button>
     </div>
     <p class="hint" id="hint"></p>
@@ -174,6 +190,8 @@ body.board #pizarra{display:contents}
   </div>
 </main>
 </div>
+<div id="side"></div>
+<button id="b-max" aria-pressed="false">⛶</button>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -318,7 +336,7 @@ function drawMaterial(c,v,it,R){
 // [nombre, color de la ficha, color del número y borde]
 const TEAM={azul:["Azul","#10338f","#fff"],verde:["Verde","#12854a","#fff"],rojo:["Rojo","#c92a2a","#fff"],amarillo:["Amarillo","#ffe11a","#111"],blanco:["Blanco","#fff","#0b2447"]};
 const saved=local.get("bm-colores");
-const teams=saved&&TEAM[saved.att]&&TEAM[saved.def]&&saved.att!==saved.def?saved:{att:"blanco",def:"rojo"};
+const teams=saved&&TEAM[saved.att]&&TEAM[saved.def]&&saved.att!==saved.def?saved:{att:"rojo",def:"azul"};
 // radio en metros: sigue la escala de la pista; en entrenos (plain) las fichas son menores
 const radius=v=>v.plain?Math.max(5,v.s*(v.mode==="full"?.55:.45)):Math.max(8,v.s*(v.mode==="full"?.7:.6));
 function drawItem(c,v,it,selected){
@@ -873,18 +891,46 @@ $("b-menu").onclick=()=>menu($("menu").hidden);$("b-close").onclick=()=>menu(fal
 $("board").addEventListener("pointerdown",()=>menu(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")menu(false)});
 
+/* ---------- Pantalla girada (móvil y tablet) ---------- */
+let docked=[];
+// lleva los botones del modo actual a la columna lateral, o los devuelve a su sitio
+function dock(){
+  for(const [el,mark] of docked)mark.replaceWith(el);
+  docked=[];
+  const land=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
+  document.body.classList.toggle("land",land);
+  if(!land)return;
+  const board=!$("pizarra").hidden;
+  const els=board?[document.querySelector("nav"),$("reloj"),document.querySelector(".quick")]
+    :[document.querySelector("nav"),$("selbar"),$("toolbar"),$("undo-row"),$("steps-row")];
+  for(const el of els){const mark=document.createComment("");el.before(mark);$("side").append(el);docked.push([el,mark])}
+}
+function maxLabel(){const h=document.body.classList.contains("hide");$("b-max").textContent=h?"⛶":"⛶ Ampliar";$("b-max").setAttribute("aria-label",h?"Mostrar los botones":"Ocultar los botones");$("b-max").setAttribute("aria-pressed",h)}
+$("b-max").onclick=()=>{document.body.classList.toggle("hide");drop(null);menu(false);maxLabel()};
+maxLabel();
+let wasLand=false;
+function rotate(){
+  const land=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
+  if(land===wasLand)return;
+  wasLand=land;drop(null);menu(false);
+  if(!land){document.body.classList.remove("hide");maxLabel()}
+  dock();render();brender();
+}
+addEventListener("resize",rotate);addEventListener("orientationchange",()=>setTimeout(rotate,250));
+
 /* ---------- Navegación ---------- */
 function show(p){
   stop();drop(null);
   $("pizarra").hidden=!p;$("entrenos").hidden=p;document.body.classList.toggle("board",p);menu(false);
   $("tab-pizarra").setAttribute("aria-pressed",p);$("tab-entrenos").setAttribute("aria-pressed",!p);
-  p?bui():refresh();
+  dock();p?bui():refresh();
 }
 const nav=p=>{try{history.replaceState(null,"",p?"#pizarra":"#entrenos")}catch{}show(p)};
 $("tab-pizarra").onclick=()=>nav(true);$("tab-entrenos").onclick=()=>nav(false);
 addEventListener("hashchange",()=>show(location.hash==="#pizarra"));
 const ro=new ResizeObserver(()=>{render();brender()});ro.observe($("editor-stage"));ro.observe($("board-stage"));
 document.fonts?.ready.then(()=>{render();brender()});
+wasLand=innerWidth>innerHeight&&(matchMedia("(pointer:coarse)").matches||innerHeight<=520);
 show(location.hash==="#pizarra");
 paintTeams();
 load();
