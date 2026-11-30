@@ -52,7 +52,7 @@ h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-s
 #lista small{white-space:nowrap;font-variant-numeric:tabular-nums}
 #total{font:700 20px var(--display);font-variant-numeric:tabular-nums}
 .hint,#estado{color:var(--muted);font-size:13px;margin:0}
-@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section:nth-child(2){order:-1}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/21.6}#editor-stage[data-view="full"]{height:82vh}}
+@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section:nth-child(2){order:-1}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="full"]{height:82vh}}
 
 #pizarra{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #board-stage{flex:1;margin-inline:-12px}
@@ -231,12 +231,12 @@ function makeView(w,h,mode,need=13.6){
   const short=mode==="short", rot=mode==="full"&&w>h;
   let len=mode==="full"?40:short?16:20;
   const wide=short&&w>h; // media pista de tiempo muerto en apaisado
-  const bw=wide?20.12:short?20.3:20+.6, bh=len+(mode==="full"?2.4:short?1.35:1.6);
-  const vw=rot?bh:bw, vh=rot?bw:bh, s=wide?Math.min(w/bw,h/(Math.min(need,16)+1.3)):Math.min(w/vw,h/vh);
+  const bw=wide?20.12:short?20.3:20+.6, bh=len+(mode==="full"?.8:short?.55:.8);
+  const vw=rot?bh:bw, vh=rot?bw:bh, s=wide?Math.min(w/bw,h/(Math.min(need,16)+.5)):Math.min(w/vw,h/vh);
   // apaisado: campo cerrado y casi pegado a los bordes; se acorta por abajo lo que no quepa (nunca las fichas)
   const crop=wide&&h/s<bh;
-  if(crop)len=Math.min(16,h/s-1.3);
-  const cx=10, cy=crop?h/(2*s)-1.15:mode==="full"?20:short?(len+.2-1.15)/2:(len-1.2+.4)/2;
+  if(crop)len=Math.min(16,h/s-.5);
+  const cx=10, cy=crop?h/(2*s)-.35:mode==="full"?20:short?(len+.2-.35)/2:len/2;
   const to=([x,y])=>rot?[w/2+(y-cy)*s,h/2-(x-cx)*s]:[w/2+(x-cx)*s,h/2+(y-cy)*s];
   const from=(px,py)=>{const a=(px-w/2)/s,b=(py-h/2)/s;return rot?[cx-b,cy+a]:[cx+a,cy+b]};
   return {w,h,s,len,crop,wide,rot,mode,to,from};
@@ -256,9 +256,6 @@ function drawCourt(c,v){
     c.save();c.beginPath();c.rect(0,0,20,20);c.clip();
     c.beginPath();c.arc(8.5,0,9,Math.PI,Math.PI/2,true);c.arc(11.5,0,9,Math.PI/2,0,true);c.setLineDash([.45,.4]);c.stroke();c.restore();
     c.beginPath();c.moveTo(9.5,7);c.lineTo(10.5,7);c.moveTo(9.85,4);c.lineTo(10.15,4);c.stroke();
-    c.fillStyle="rgba(128,128,128,.25)";c.fillRect(8.5,-1,3,1);
-    c.lineWidth=.2;c.strokeStyle="#d8402a";c.strokeRect(8.5,-1,3,1);
-    c.setLineDash([.4,.4]);c.strokeStyle="#fff";c.strokeRect(8.5,-1,3,1);
     c.restore();
   }
   c.strokeStyle=ink;c.lineWidth=.1;c.beginPath();
@@ -266,7 +263,14 @@ function drawCourt(c,v){
   else c.rect(0,0,20,L);
   c.stroke();c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
   for(const y of [15.5,24.5])if(y<L){c.moveTo(-.15,y);c.lineTo(.6,y)}
-  c.stroke();c.restore();
+  c.stroke();
+  for(const y of v.mode==="full"?[0,40]:[0]){
+    c.beginPath();c.moveTo(8.5,y);c.lineTo(11.5,y);c.lineWidth=.42;
+    c.strokeStyle="#333";c.lineWidth=.48;c.stroke();
+    c.strokeStyle="#fff";c.lineWidth=.38;c.stroke();
+    c.strokeStyle="#d8261c";c.setLineDash([.375,.375]);c.stroke();c.setLineDash([]);
+  }
+  c.restore();
 }
 
 /* ---------- Trazos ---------- */
@@ -476,7 +480,7 @@ function settle(items,moved,gap){
     if(who&&(moved===b||moved===who))carry(b,who,gap);
   }
 }
-const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-1,Math.min(v.len+(v.mode==="full"?1:v.mode==="short"?(v.crop?-.6:-.3):.5),y)))];
+const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-.2,Math.min(v.len+(v.mode==="full"?.2:v.mode==="short"?(v.crop?-.6:-.3):.5),y)))];
 let penSeen=local.get("bm-pencil")===true;
 function pointer(cv,handlers){
   let id=null,type="";
@@ -511,16 +515,14 @@ const frame=()=>({items:[],lines:[]});
 const newDrill=n=>({id:uid(),name:"Ejercicio "+n,min:10,obj:"",notes:"",view:"half",frames:[frame()]});
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const newSession=()=>({id:uid(),name:"Nueva sesión",date:today(),drills:[newDrill(1)]});
-function example(){
-  const P=(k,label,x,y)=>({id:k+label,k,label,x,y});
-  const L=(type,...pts)=>({type,pts});
-  const items=[P("att","LI",4,12),P("att","CE",10,13),P("att","LD",16,12),P("def","2",7,7.6),P("def","3",13,7.6),P("gk","P",10,1),P("ball","",10,12.3)];
-  const f1={items,lines:[L("pass",[10,12.3],[4.8,11.8]),L("run",[4,12],[5,10],[7.5,9.2])]};
-  const f2={items:clone(items),lines:[L("shot",[7.7,8.5],[9,.2])]};
-  Object.assign(f2.items[0],{x:7.5,y:9.2});Object.assign(f2.items[6],{x:7.7,y:8.5});
-  return {id:uid(),name:"Sesión de ejemplo",date:today(),drills:[{id:uid(),name:"Pase y penetración",min:15,obj:"Atacar el intervalo tras recibir",notes:"El central pasa al lateral izquierdo, que ataca el intervalo y lanza.\nVariante: el defensor decide si sale a 9 m.",view:"half",frames:[f1,f2]}]};
-}
 
+// Entrenos arranca siempre con la pista limpia: delante va una sesión en blanco
+// (se reutiliza la que no se haya tocado; las demás siguen en la lista "Sesión")
+const isBlank=s=>s.name==="Nueva sesión"&&s.drills.length===1&&!s.drills[0].obj&&!s.drills[0].notes&&s.drills[0].frames.every(f=>!f.items.length&&!f.lines.length);
+function startClean(){
+  const i=sessions.findIndex(isBlank),blank=i<0?newSession():sessions.splice(i,1)[0];
+  blank.date=today();sessions.unshift(blank);
+}
 let sessions=[],si=0,di=0,fi=0,tool="move",sel=null,drag=null,anim=null,ready=false;
 let undoS=[],redoS=[];
 const S=()=>sessions[si],D=()=>S().drills[di],F=()=>D().frames[fi];
@@ -551,7 +553,8 @@ async function load(){
     }
   }catch{}
   if(!col)list=local.get("bm-sesiones");
-  sessions=list&&list.length?list.sort((a,b)=>String(b.date).localeCompare(String(a.date))):[example()];
+  sessions=list&&list.length?list.sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
+  startClean();
   ready=true;si=di=fi=0;
   status(col?"Se guarda en tu cuenta":"Se guarda en este dispositivo");
   refresh();
@@ -891,7 +894,7 @@ if(window.claude)claude.use("downloads").then(d=>{downloads=d;$("png").hidden=$(
 $("png").onclick=()=>{
   if(!ready)return;
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
-  const d=D(),W=1200,H=Math.round(W*(d.view==="full"?42.4:21.6)/20.6),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const d=D(),W=1200,H=Math.round(W*(d.view==="full"?40.8:20.8)/20.6),cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#2a67a8";c.fillRect(0,0,W,H);
   const v=makeView(W,H,d.view);v.plain=true;v.white=whiteCourt;drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
