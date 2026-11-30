@@ -268,7 +268,7 @@ function drawCourt(c,v){
     c.beginPath();c.moveTo(8.5,y);c.lineTo(11.5,y);c.lineWidth=.42;
     c.strokeStyle="#333";c.lineWidth=.48;c.stroke();
     c.strokeStyle="#fff";c.lineWidth=.38;c.stroke();
-    c.strokeStyle="#d8261c";c.setLineDash([.375,.375]);c.stroke();c.setLineDash([]);
+    c.strokeStyle="#d8261c";c.setLineDash([3/7,3/7]);c.stroke();c.setLineDash([]); // 7 franjas: empieza y acaba en rojo
   }
   c.restore();
 }
