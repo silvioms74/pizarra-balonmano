@@ -334,10 +334,12 @@ function resample(p,step){
 }
 const poly=(c,p)=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]))};
 // En entrenos (sin l.color) el pase es siempre una recta entre sus extremos
-const baseShape=l=>l.type==="pass"&&!l.color?[l.pts[0],l.pts[l.pts.length-1]]:l.pts;
+const baseShape=l=>(l.type==="pass"||l.type==="passd"||l.type==="shot")&&!l.color?[l.pts[0],l.pts[l.pts.length-1]]:l.pts;
 // curva: parábola entre los extremos con un punto de control (l.cp) que se arrastra con el tirador
 const bezier=(a,q,e,n)=>Array.from({length:n+1},(_,i)=>{const t=i/n,u=1-t;return[u*u*a[0]+2*u*t*q[0]+t*t*e[0],u*u*a[1]+2*u*t*q[1]+t*t*e[1]]});
-const curved=l=>!!l.cp&&l.type!=="free"&&l.type!=="ink"&&l.pts.length>1;
+// el pase (simple o doble) y el lanzamiento siempre son rectos, el trazo libre y el lápiz ya son libres: ninguno lleva tirador
+const noBend=l=>["free","ink","pass","passd","shot"].includes(l.type);
+const curved=l=>!!l.cp&&!noBend(l)&&l.pts.length>1;
 const shape=l=>{const b=baseShape(l);return curved(l)?bezier(b[0],l.cp,b[b.length-1],28):b};
 // posición del tirador: el centro de la línea (la curva pasa justo por él)
 function handleOf(l){
@@ -386,7 +388,7 @@ function strokeLine(c,v,l,color,pad){
     if(!pad){c.lineWidth=w;c.strokeStyle=v.white?"#fff":"#5c97cf";poly(c,p);c.stroke();c.strokeStyle=color}
     c.lineWidth=w+pad;
   }else{
-    if(l.type==="pass")c.setLineDash([v.s*.45,v.s*.35]);
+    if(l.type==="pass"||l.type==="passd")c.setLineDash([v.s*.45,v.s*.35]);
     poly(c,p);c.stroke();c.setLineDash([]);
   }
   const h=Math.max(5,v.s*.34)*(l.type==="shot"?1.3:1);
@@ -399,7 +401,7 @@ function strokeLine(c,v,l,color,pad){
       c.closePath();c.fill();if(pad){c.lineWidth=pad;c.stroke()}
     };
     head(end,ang);
-    if(l.type==="double"){ // segunda punta en el arranque, mirando hacia fuera
+    if(l.type==="double"||l.type==="passd"){ // segunda punta en el arranque, mirando hacia fuera
       let j=1;while(j<p.length-1&&dist(p[j],p[0])<v.s*.5)j++;
       head(p[0],Math.atan2(p[0][1]-p[j][1],p[0][0]-p[j][0]));
     }
@@ -520,7 +522,7 @@ function drawMaterial(c,v,it,U){
     const top=-1.6*U,bot=1.3*U,w=.26*U,n=6,h=(bot-top)/n;
     shadow(U*.4,U*.15);c.beginPath();c.ellipse(0,bot+.05*U,.7*U,.25*U,0,0,7);c.fillStyle="#2b2f33";c.fill();flat();
     c.strokeStyle="#111";c.lineWidth=lw(U*.05);c.stroke();
-    c.beginPath();c.ellipse(-.12*U,bot,.3*U,.08*U,0,0,7);c.fillStyle="rgba(255,255,255,.18)";c.fill();
+    c.beginPath();c.ellipse(-.12*U,bot,.3*U,.08*U,0,0,7);c.fillStyle="rgba(255,255,255,.08)";c.fill();
     for(let i=0;i<n;i++){c.fillStyle=i%2?"#f4f4f4":"#d8261c";c.fillRect(-w/2,bot-(i+1)*h,w,h+.5)}
     c.fillStyle=grad(-w/2,0,w/2,0,[[0,"rgba(255,255,255,.55)"],[.35,"rgba(255,255,255,0)"],[1,"rgba(0,0,0,.4)"]]);c.fillRect(-w/2,top,w,bot-top);
     c.strokeStyle="#222";c.lineWidth=lw(U*.045);c.strokeRect(-w/2,top,w,bot-top);
@@ -791,6 +793,7 @@ const TOOLS=[
  ["run","Carrera",icon('<path d="M2 8h24M21 3l5 5-5 5"/>')],
  ["pass","Pase",icon('<path d="M2 8h22" stroke-dasharray="4 3"/><path d="M21 3l5 5-5 5"/>')],
  ["double","Doble punta",icon('<path d="M3 8h24M8 3L3 8l5 5M22 3l5 5-5 5"/>')],
+ ["passd","Pase doble",icon('<path d="M5 8h20" stroke-dasharray="4 3"/><path d="M8 3L3 8l5 5M22 3l5 5-5 5"/>')],
  ["dribble","Bote",icon('<path d="M2 8q3-7 6 0t6 0t6 0h6M21 3l5 5-5 5"/>')],
  ["shot","Tiro",icon('<path d="M2 5h20M2 11h20M20 2l7 6-7 6"/>')],
  ["block","Bloqueo",icon('<path d="M2 8h22M25 2v12"/>')],
@@ -800,7 +803,7 @@ const TOOLS=[
  ["erase","Goma",icon('<path d="M10 13l-5-5 9-6 8 6-7 5zM8 15h18"/>')]
 ];
 const HINTS={move:"Arrastra una ficha o material. Tócalo para quitarlo o girarlo.",erase:"Arrastra para borrar trazos. Toca una ficha para quitarla.",token:"Toca la pista para colocar. Arrastra una ficha existente para moverla.",line:"Arrastra sobre la pista para dibujar. La flecha puede ser curva."};
-const LINES=["run","double","pass","dribble","shot","block","free"];
+const LINES=["run","double","pass","passd","dribble","shot","block","free"];
 // Botones agrupados en menús desplegables
 const byKey=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
 const GROUPS=[
@@ -988,9 +991,10 @@ function render(){
   drawItems(c,ev,writing?items.filter(i=>i!==writing.item):items,anim?null:sel);
   if(!anim&&selLine&&F().lines.includes(selLine)){
     const q=ev.to(handleOf(selLine)),r=Math.max(10,ev.s*.42);
-    c.save();c.lineWidth=2.5;c.fillStyle="#fff";c.strokeStyle="#0a58ca";c.shadowColor="rgba(0,0,0,.35)";c.shadowBlur=4;
-    c.beginPath();c.arc(q[0],q[1],r,0,Math.PI*2);c.fill();c.shadowBlur=0;c.stroke();
-    c.fillStyle="#0a58ca";c.beginPath();c.arc(q[0],q[1],r*.35,0,Math.PI*2);c.fill();c.restore();
+    // semitransparente: deja ver lo que hay debajo
+    c.save();c.lineWidth=2;c.fillStyle="rgba(255,255,255,.08)";c.strokeStyle="rgba(10,88,202,.6)";
+    c.beginPath();c.arc(q[0],q[1],r,0,Math.PI*2);c.fill();c.stroke();
+    c.fillStyle="rgba(10,88,202,.45)";c.beginPath();c.arc(q[0],q[1],Math.max(2,r*.14),0,Math.PI*2);c.fill();c.restore();
   }
   // lo escrito a mano queda por encima de las fichas
   lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,ev,l));if(drag?.ink)drawLine(c,ev,drag.ink);
@@ -1041,8 +1045,8 @@ pointer($("editor"),{
     }
     if(tool!=="move"||hit)selLine=null;
     if(tool==="move"&&!hit){
-      const k=hitLine(ev,f.lines.filter(l=>l.type!=="ink"&&l.type!=="free"),px,py);
-      selLine=k>=0?f.lines.filter(l=>l.type!=="ink"&&l.type!=="free")[k]:null;sel=null;refresh();return;
+      const k=hitLine(ev,f.lines.filter(l=>!noBend(l)),px,py);
+      selLine=k>=0?f.lines.filter(l=>!noBend(l))[k]:null;sel=null;refresh();return;
     }
     if(tool==="ink"){
       sel=null;
@@ -1077,7 +1081,7 @@ pointer($("editor"),{
     const p=clampPt(ev,ev.from(px,py));
     if(drag.handle){if(!drag.moved){if(dist(drag.start,[px,py])<4)return;snapshot();drag.moved=true}bendTo(drag.handle,p);render();return}
     if(drag.line){const pts=drag.line.pts;
-      if(drag.line.type==="pass")drag.line.pts=[pts[0],p];
+      if(drag.line.type==="pass"||drag.line.type==="passd"||drag.line.type==="shot")drag.line.pts=[pts[0],p];
       else if(dist(pts[pts.length-1],p)>(drag.line.type==="free"?.08:.2))pts.push(p)}
     else{if(!drag.moved){if(dist(drag.start,[px,py])<4)return;snapshot();drag.moved=true}
       [drag.item.x,drag.item.y]=clampPt(ev,[p[0]+drag.dx,p[1]+drag.dy]);
@@ -1093,7 +1097,7 @@ pointer($("editor"),{
     if(drag.handle){if(drag.moved)save();drag=null;refresh();return}
     if(drag.newText){const pos=drag.newText;drag=null;refresh();openText(pos);return}
     if(drag.line){const p=drag.line.pts;
-      if(p.length>1&&p.reduce((a,x,i)=>i?a+dist(x,p[i-1]):0,0)>.7){snapshot();const nl={type:drag.line.type,c:drag.line.c,pts:simplify(p,drag.line.type==="free"?.06:.28)};F().lines.push(nl);selLine=nl.type==="free"?null:nl;save()}
+      if(p.length>1&&p.reduce((a,x,i)=>i?a+dist(x,p[i-1]):0,0)>.7){snapshot();const nl={type:drag.line.type,c:drag.line.c,pts:simplify(p,drag.line.type==="free"?.06:.28)};F().lines.push(nl);selLine=noBend(nl)?null:nl;save()}
     }else if(drag.moved){if(!drag.balls?.length)settle(F().items,drag.item,drillGap());save()}
     drag=null;refresh();
   }
@@ -1126,7 +1130,7 @@ $("holder").remove();
 function advance(f){
   const items=clone(f.items),had=new Map(balls(items).map(b=>[b,holderOf(items,b)])),thrown=new Map();
   for(const l of f.lines){
-    if(l.type==="free"||l.type==="double"||l.type==="ink")continue;
+    if(l.type==="free"||l.type==="double"||l.type==="passd"||l.type==="ink")continue;
     const isBall=l.type==="pass"||l.type==="shot";
     const near=items.filter(i=>isBall?i.k==="ball":PLAYERS.includes(i.k)).map(i=>[dist([i.x,i.y],l.pts[0]),i]).sort((a,b)=>a[0]-b[0])[0];
     if(!near||near[0]>1.6)continue;
@@ -1217,7 +1221,7 @@ function cleanSession(x){
   const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),min:Math.max(0,Math.min(240,num(+d?.min))),obj:str(d?.obj,140),notes:str(d?.notes,3000),view:d?.view==="full"?"full":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
-      lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&l.type!=="ink"&&l.type!=="free"?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
+      lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&!["ink","free","pass","passd","shot"].includes(l.type)?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
   return drills.length?{id:id(x.id),name:str(x.name,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),drills}:null;
 }
 $("imp").onclick=()=>$("imp-file").click();
