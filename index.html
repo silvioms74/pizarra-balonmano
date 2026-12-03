@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
 /* Layout: barra superior con dos modos; Entrenos = lista | pista | notas (apilado en móvil); Tiempo muerto = pista a pantalla completa */
-:root{--bg:#eef1f4;--panel:#fff;--fg:#101a2b;--muted:#5a6678;--line:#d3d9e2;--accent:#1455c0;--on-accent:#fff;--warn:#c4361d;
+:root{--tint:#d9e6f7;--tint-line:#a9c1e4;--bg:#eef1f4;--panel:#fff;--fg:#101a2b;--muted:#5a6678;--line:#d3d9e2;--accent:#1455c0;--on-accent:#fff;--warn:#c4361d;
 --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}}
+:root[data-theme="dark"]{--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body)}
@@ -45,6 +45,18 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 
 #entrenos{flex:1;min-height:0;overflow:auto;display:grid;gap:12px;grid-template-columns:200px minmax(0,1fr) 220px;align-content:start}
 .col{display:flex;flex-direction:column;gap:8px;min-width:0}
+/* sesión y ficha del ejercicio: panel sombreado para distinguirlos de la pista y sus botones */
+#biblio{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-block:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#biblio h2{margin:0;font:700 22px/1 var(--display);text-transform:uppercase}
+#lib-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#lib-list h3{margin:8px 0 0;font:700 15px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent-text,var(--fg));border-bottom:2px solid var(--line);padding-bottom:3px}
+#lib-list h3 small{color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.lib-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.lib-card canvas{position:static;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#fff}
+.lib-card strong{overflow-wrap:anywhere}.lib-card small{color:var(--muted);overflow-wrap:anywhere}
+#lib-empty{color:var(--muted);padding:20px 0}
+#entrenos>section:nth-child(1),#entrenos>section:nth-child(3){background:var(--tint);border:1px solid var(--tint-line);border-radius:12px;padding:12px;align-self:start}
 #editor-stage{height:calc(100vh - 240px);min-height:420px}
 h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-spacing:.05em}
 #lista{display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
@@ -99,15 +111,13 @@ body.land #side .row,body.land #side .quick{display:grid;grid-template-columns:r
 body.land #side #tools .tool{max-width:none;min-width:0;min-height:44px;font-size:var(--tf,11px);line-height:1.05}
 body.land #side .quick .swatch{width:100%}
 body.land #side .actions{grid-column:1/-1;flex-direction:column}
-body.land #side #b-court,body.land #side #b-ink,body.land #side #b-lines,body.land #side #b-undo,body.land #side #b-menu,body.land #side #step-n,body.land #side #step-add,body.land #side #step-del,body.land #side #play,body.land #side #png{grid-column:1/-1;margin:0;text-align:center}
+body.land #side #b-court,body.land #side #b-ink,body.land #side #b-lines,body.land #side #b-undo,body.land #side #b-menu,body.land #side #step-n,body.land #side #step-add,body.land #side #step-del,body.land #side #play,body.land #side #png-x{grid-column:1/-1;margin:0;text-align:center}
 body.land #side #play{margin:0}
 body.land #side #toolbar{position:static}
 body.land #side .drop{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:auto;right:calc(var(--side) + env(safe-area-inset-right,0px));width:min(330px,60vw);max-height:none;align-content:flex-start}
 body.land #side .drop .row{display:flex}
 body.land #side .row{grid-template-columns:repeat(var(--cols,2),minmax(0,1fr))}
 body.land #side button{min-width:0;overflow:hidden}
-body.land #side #undo-row button{font-size:12px;padding:2px}
-body.land #side #undo-row>*{grid-column:1/-1;margin:0}
 body.land #side #steps-row{grid-template-columns:1fr 1fr}
 body.land #side #step-n{order:-1;font-size:14px}
 body.land.hide #b-max{top:auto;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);min-height:28px;min-width:44px;padding:2px 8px;opacity:.6}
@@ -140,6 +150,7 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
     <ol id="lista"></ol>
     <div id="total"></div>
     <div class="row"><button id="ej-nuevo">Añadir ejercicio</button><button id="ej-copiar">Duplicar</button></div>
+    <div class="row"><button id="ej-guardar">Guardar en biblioteca</button><button id="ej-biblio">Biblioteca</button></div>
     <div class="row"><button id="ej-subir">Subir</button><button id="ej-bajar">Bajar</button><button id="ej-borrar">Quitar</button></div>
     <h2>Copia de seguridad</h2>
     <div class="row"><button id="exp">Exportar sesiones</button><button id="imp">Importar</button><input id="imp-file" type="file" accept=".json,application/json" hidden></div>
@@ -164,14 +175,11 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
       </div>
     </div>
     <div class="stage" id="editor-stage"><canvas id="editor" aria-label="Pista para dibujar el ejercicio"></canvas></div>
-    <div class="row" id="selbar" hidden><button id="sel-edit">Editar texto</button><button id="sel-minus" aria-label="Más pequeño">Tamaño −</button><button id="sel-plus" aria-label="Más grande">Tamaño +</button><button id="sel-rot">Girar</button><button id="sel-del">Quitar</button></div>
+    <div id="holder" hidden><button id="sel-edit">Editar texto</button><button id="sel-minus" aria-label="Más pequeño">Tamaño −</button><button id="sel-plus" aria-label="Más grande">Tamaño +</button><button id="sel-rot">Girar</button><button id="sel-straight">Enderezar</button><button id="sel-del">Quitar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="clear">Limpiar</button></div>
     <div class="row" id="steps-row">
       <button id="step-prev" aria-label="Paso anterior">‹</button><strong id="step-n"></strong><button id="step-next" aria-label="Paso siguiente">›</button>
       <button id="step-add">Añadir paso</button><button id="step-del">Quitar paso</button>
       <button id="play" class="sp">▶ Animar</button><button id="png">Guardar imagen</button>
-    </div>
-    <div class="row" id="undo-row">
-      <button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="clear">Limpiar</button>
     </div>
     <p class="hint" id="hint"></p>
   </section>
@@ -180,7 +188,7 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
     <h2>Ficha</h2>
     <label>Nombre del ejercicio<input id="ej-nombre" maxlength="60"></label>
     <label>Duración (minutos)<input id="ej-min" type="number" min="0" max="240" inputmode="numeric"></label>
-    <label>Objetivo<input id="ej-obj" maxlength="140"></label>
+    <label>Objetivo<input id="ej-obj" list="obj-list" maxlength="140"><datalist id="obj-list"></datalist></label>
     <label>Explicación y variantes<textarea id="ej-notas" rows="7" maxlength="3000"></textarea></label>
   </section>
 </main>
@@ -220,6 +228,12 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
 <textarea id="text-input" rows="1" wrap="off" maxlength="120" placeholder="Escribe aquí" aria-label="Texto sobre la pista" hidden></textarea>
 <div id="textpanel" role="dialog" aria-label="Cuadro de texto" hidden>
     <div class="row"><div class="row" id="text-colors" role="group" aria-label="Color de la letra"></div><button type="button" id="text-bg" aria-pressed="false">Con fondo</button><button id="text-cancel" class="sp">Cancelar</button><button id="text-ok">Añadir</button></div>
+</div>
+<div id="biblio" role="dialog" aria-label="Biblioteca de ejercicios" hidden>
+  <div class="row"><h2>Biblioteca de ejercicios</h2><button id="lib-close" class="sp">Cerrar</button></div>
+  <div class="row"><input id="lib-q" type="search" placeholder="Buscar por nombre, objetivo o explicación" aria-label="Buscar" style="flex:1 1 220px;width:auto"><select id="lib-group" aria-label="Agrupar por" style="width:auto"><option value="obj">Agrupar por objetivo</option><option value="min">Agrupar por duración</option><option value="fecha">Agrupar por fecha</option><option value="none">Sin agrupar</option></select></div>
+  <div id="lib-list"></div>
+  <div class="row"><button id="lib-exp">Exportar biblioteca</button><button id="lib-imp">Importar biblioteca</button><input id="lib-file" type="file" accept=".json,application/json" hidden><span class="hint" id="lib-count"></span></div>
 </div>
 <div id="side"></div>
 <button id="b-max" aria-pressed="false">⛶</button>
@@ -320,10 +334,23 @@ function resample(p,step){
 }
 const poly=(c,p)=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]))};
 // En entrenos (sin l.color) el pase es siempre una recta entre sus extremos
-const shape=l=>l.type==="pass"&&!l.color?[l.pts[0],l.pts[l.pts.length-1]]:l.pts;
+const baseShape=l=>l.type==="pass"&&!l.color?[l.pts[0],l.pts[l.pts.length-1]]:l.pts;
+// curva: parábola entre los extremos con un punto de control (l.cp) que se arrastra con el tirador
+const bezier=(a,q,e,n)=>Array.from({length:n+1},(_,i)=>{const t=i/n,u=1-t;return[u*u*a[0]+2*u*t*q[0]+t*t*e[0],u*u*a[1]+2*u*t*q[1]+t*t*e[1]]});
+const curved=l=>!!l.cp&&l.type!=="free"&&l.type!=="ink"&&l.pts.length>1;
+const shape=l=>{const b=baseShape(l);return curved(l)?bezier(b[0],l.cp,b[b.length-1],28):b};
+// posición del tirador: el centro de la línea (la curva pasa justo por él)
+function handleOf(l){
+  const b=baseShape(l);
+  if(curved(l)){const a=b[0],e=b[b.length-1];return[.25*a[0]+.5*l.cp[0]+.25*e[0],.25*a[1]+.5*l.cp[1]+.25*e[1]]}
+  let tot=0;for(let i=1;i<b.length;i++)tot+=dist(b[i],b[i-1]);let w=tot/2;
+  for(let i=1;i<b.length;i++){const d=dist(b[i],b[i-1]);if(w<=d||i===b.length-1){const t=d?Math.min(1,w/d):0;return[b[i-1][0]+(b[i][0]-b[i-1][0])*t,b[i-1][1]+(b[i][1]-b[i-1][1])*t]}w-=d}
+  return b[0];
+}
+function bendTo(l,h){const b=baseShape(l),a=b[0],e=b[b.length-1];l.cp=[2*h[0]-(a[0]+e[0])/2,2*h[1]-(a[1]+e[1])/2]}
 // Escritura a mano (Apple Pencil): trazo fino, suavizado y fiel a la letra
 function drawInk(c,v,l){
-  const p=l.pts.map(v.to),color=(TEXT_COLOR[l.c]||TEXT_COLOR.negro)[1],w=Math.max(1.3,v.s*.05);
+  const p=l.pts.map(v.to),color=(TEXT_COLOR[l.c]||TEXT_COLOR.negro)[1],w=Math.max(1.3,v.s*.05)*(l.w==="f"?.55:l.w==="g"?2:1);
   const path=()=>{c.beginPath();c.moveTo(...p[0]);
     for(let i=1;i<p.length-1;i++)c.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);
     c.lineTo(p[p.length-1][0]+(p.length<2?.1:0),p[p.length-1][1]);c.stroke()};
@@ -702,7 +729,7 @@ function startClean(){
   const i=sessions.findIndex(isBlank),blank=i<0?newSession():sessions.splice(i,1)[0];
   blank.date=today();sessions.unshift(blank);
 }
-let sessions=[],si=0,di=0,fi=0,tool="move",sel=null,drag=null,anim=null,ready=false;
+let sessions=[],si=0,di=0,fi=0,tool="move",sel=null,selLine=null,drag=null,anim=null,ready=false;
 let undoS=[],redoS=[];
 const S=()=>sessions[si],D=()=>S().drills[di],F=()=>D().frames[fi];
 
@@ -865,7 +892,7 @@ $("text-input").addEventListener("keydown",e=>{if(e.key==="Escape")closeText();e
 for(const ev_ of ["resize","scroll"])addEventListener(ev_,placeText,true);
 window.visualViewport?.addEventListener("resize",placeText);window.visualViewport?.addEventListener("scroll",placeText);
 // lápiz: mismos colores que el texto
-let inkColor="negro";
+let inkColor="negro",inkW=["f","g"].includes(local.get("bm-grosor"))?local.get("bm-grosor"):"n";
 function setInkColor(k){inkColor=k;for(const b of document.querySelectorAll("[data-ic]"))b.setAttribute("aria-pressed",b.dataset.ic===k)}
 function inkSwatch(k,onpick){
   const [name,val]=TEXT_COLOR[k],b=document.createElement("button"),i=document.createElement("i");
@@ -876,6 +903,13 @@ function inkSwatch(k,onpick){
   const r=document.createElement("div"),t=document.createElement("span");r.className="row";t.className="hint";t.textContent="Color del lápiz";r.append(t);
   for(const k of INK_COLORS)r.append(inkSwatch(k,()=>{tool="ink";sel=null;drop(null);refresh()}));
   $("d-ink").append(r);
+  // grosor del trazo: fino, normal (el de siempre) y grueso
+  const g=document.createElement("div"),gt=document.createElement("span");g.className="row";gt.className="hint";gt.textContent="Grosor del trazo";gt.style.flexBasis="100%";g.append(gt);
+  for(const [k,name] of [["f","Fino"],["n","Normal"],["g","Grueso"]]){
+    const b=document.createElement("button");b.type="button";b.dataset.iw=k;b.textContent=name;b.style.cssText="flex:1 1 0;min-width:0";b.setAttribute("aria-pressed",k===inkW);
+    b.onclick=()=>{inkW=k;local.set("bm-grosor",k);for(const x of g.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);tool="ink";sel=null;drop(null);refresh()};g.append(b);
+  }
+  $("d-ink").append(g);
 }
 // opciones del material: tamaño de la pieza elegida (y de la seleccionada) y color de conos y marcadores
 const selMat=()=>{const it=F().items.find(x=>x.id===sel);return it&&isMaterial(it.k)?it:null};
@@ -952,6 +986,12 @@ function render(){
   lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,ev,l));
   if(drag&&drag.line)drawLine(c,ev,drag.line);
   drawItems(c,ev,writing?items.filter(i=>i!==writing.item):items,anim?null:sel);
+  if(!anim&&selLine&&F().lines.includes(selLine)){
+    const q=ev.to(handleOf(selLine)),r=Math.max(10,ev.s*.42);
+    c.save();c.lineWidth=2.5;c.fillStyle="#fff";c.strokeStyle="#0a58ca";c.shadowColor="rgba(0,0,0,.35)";c.shadowBlur=4;
+    c.beginPath();c.arc(q[0],q[1],r,0,Math.PI*2);c.fill();c.shadowBlur=0;c.stroke();
+    c.fillStyle="#0a58ca";c.beginPath();c.arc(q[0],q[1],r*.35,0,Math.PI*2);c.fill();c.restore();
+  }
   // lo escrito a mano queda por encima de las fichas
   lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,ev,l));if(drag?.ink)drawLine(c,ev,drag.ink);
 }
@@ -976,7 +1016,8 @@ function refresh(){
   $("step-prev").disabled=fi===0;$("step-next").disabled=fi===d.frames.length-1;$("step-del").disabled=d.frames.length<2;
   $("play").disabled=d.frames.length<2;$("play").textContent=anim?"■ Parar":"▶ Animar";
   $("ej-subir").disabled=di===0;$("ej-bajar").disabled=di===s.drills.length-1;$("ej-borrar").disabled=s.drills.length<2;
-  const chosen=F().items.find(x=>x.id===sel);$("selbar").hidden=!chosen;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!isMaterial(chosen.k);paintMatMenu();$("sel-rot").hidden=!chosen||!ROTATES.includes(chosen.k);$("sel-edit").hidden=chosen?.k!=="text";
+  if(selLine&&!F().lines.includes(selLine))selLine=null;
+  const chosen=F().items.find(x=>x.id===sel);$("sel-del").hidden=!chosen&&!selLine;$("sel-straight").hidden=!selLine||!selLine.cp;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!isMaterial(chosen.k);paintMatMenu();$("sel-rot").hidden=!chosen||!ROTATES.includes(chosen.k);$("sel-edit").hidden=chosen?.k!=="text";
   $("hint").textContent=(tool==="ink"?"Escribe con el Apple Pencil en cualquier punto de la pista. Con la Goma borras trazos.":tool==="text"?"Toca la pista para escribir. Toca un texto para moverlo, editarlo o quitarlo.":tool==="pass"?"Arrastra del pasador al receptor. El pase siempre es recto.":tool==="free"?"Dibuja a mano alzada, con cualquier forma.":HINTS[tool])||(LINES.includes(tool)?HINTS.line:HINTS.token);
   render();
 }
@@ -993,9 +1034,19 @@ pointer($("editor"),{
   down(px,py,e){
     if(!ready)return;if(writing){commitText();return}if(anim){stop();refresh();return}
     const f=F(),p=clampPt(ev,ev.from(px,py)),hit=hitItem(ev,f.items,px,py);
+    // tirador de la línea seleccionada: arrastrarlo curva la línea
+    if(selLine&&f.lines.includes(selLine)&&tool!=="ink"&&tool!=="erase"&&tool!=="text"){
+      const q=ev.to(handleOf(selLine));
+      if(dist(q,[px,py])<Math.max(24,ev.s*.6)){drag={handle:selLine,start:[px,py],moved:false};sel=null;refresh();return}
+    }
+    if(tool!=="move"||hit)selLine=null;
+    if(tool==="move"&&!hit){
+      const k=hitLine(ev,f.lines.filter(l=>l.type!=="ink"&&l.type!=="free"),px,py);
+      selLine=k>=0?f.lines.filter(l=>l.type!=="ink"&&l.type!=="free")[k]:null;sel=null;refresh();return;
+    }
     if(tool==="ink"){
       sel=null;
-      if(writes(e))drag={ink:{type:"ink",c:inkColor,pts:[inkPt(ev,px,py)]}};
+      if(writes(e))drag={ink:{type:"ink",c:inkColor,...(inkW==="n"?{}:{w:inkW}),pts:[inkPt(ev,px,py)]}};
       else if(hit){sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py],balls:balls(f.items).filter(b=>holderOf(f.items,b)===hit)}}
     }else if(tool==="erase"){
       drag={erase:{hit,start:[px,py],last:[px,py],moved:false,done:false}};
@@ -1024,6 +1075,7 @@ pointer($("editor"),{
       if(!g.moved&&dist(g.start,[px,py])<8)return;
       g.moved=true;eraseLines(g.last,[px,py]);g.last=[px,py];render();return}
     const p=clampPt(ev,ev.from(px,py));
+    if(drag.handle){if(!drag.moved){if(dist(drag.start,[px,py])<4)return;snapshot();drag.moved=true}bendTo(drag.handle,p);render();return}
     if(drag.line){const pts=drag.line.pts;
       if(drag.line.type==="pass")drag.line.pts=[pts[0],p];
       else if(dist(pts[pts.length-1],p)>(drag.line.type==="free"?.08:.2))pts.push(p)}
@@ -1038,9 +1090,10 @@ pointer($("editor"),{
     if(drag.erase){const g=drag.erase,f=F();
       if(!g.moved&&g.hit&&f.items.includes(g.hit)){snapshot();f.items.splice(f.items.indexOf(g.hit),1);g.done=true}
       if(g.done)save();drag=null;refresh();return}
+    if(drag.handle){if(drag.moved)save();drag=null;refresh();return}
     if(drag.newText){const pos=drag.newText;drag=null;refresh();openText(pos);return}
     if(drag.line){const p=drag.line.pts;
-      if(p.length>1&&p.reduce((a,x,i)=>i?a+dist(x,p[i-1]):0,0)>.7){snapshot();F().lines.push({type:drag.line.type,c:drag.line.c,pts:simplify(p,drag.line.type==="free"?.06:.28)});save()}
+      if(p.length>1&&p.reduce((a,x,i)=>i?a+dist(x,p[i-1]):0,0)>.7){snapshot();const nl={type:drag.line.type,c:drag.line.c,pts:simplify(p,drag.line.type==="free"?.06:.28)};F().lines.push(nl);selLine=nl.type==="free"?null:nl;save()}
     }else if(drag.moved){if(!drag.balls?.length)settle(F().items,drag.item,drillGap());save()}
     drag=null;refresh();
   }
@@ -1063,7 +1116,11 @@ $("sel-edit").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(it?.k==="te
 const resize=d=>{const it=F().items.find(i=>i.id===sel);if(!it||!isMaterial(it.k))return;const i=Math.max(0,Math.min(SIZE_KEYS.length-1,SIZE_KEYS.indexOf(it.size||"m")+d));if(SIZE_KEYS[i]===(it.size||"m"))return;snapshot();it.size=SIZE_KEYS[i];save();refresh()};
 $("sel-minus").onclick=()=>resize(-1);$("sel-plus").onclick=()=>resize(1);
 $("sel-rot").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(!it)return;snapshot();it.rot=((it.rot||0)+45)%360;save();refresh()};
-$("sel-del").onclick=()=>{snapshot();F().items=F().items.filter(i=>i.id!==sel);sel=null;save();refresh()};
+$("sel-del").onclick=()=>{snapshot();if(selLine&&F().lines.includes(selLine)){F().lines=F().lines.filter(l=>l!==selLine);selLine=null}else F().items=F().items.filter(i=>i.id!==sel);sel=null;save();refresh()};
+$("sel-straight").onclick=()=>{if(!selLine)return;snapshot();delete selLine.cp;save();refresh()};
+// todos los botones de acción van junto a Mover, Jugadores, Líneas…
+for(const id of ["sel-edit","sel-minus","sel-plus","sel-rot","sel-straight","sel-del","undo","redo","clear","png"]){const b=$(id);b.classList.add("tool");$("tools").append(b)}
+$("holder").remove();
 
 // Un paso nuevo coloca cada ficha donde termina su flecha
 function advance(f){
@@ -1121,8 +1178,8 @@ for(const [id,obj,key] of [["ses-nombre",S,"name"],["ses-fecha",S,"date"],["ej-n
 
 /* ---------- Exportar imagen ---------- */
 let downloads=null;
-$("png").hidden=$("exp").hidden=!!window.claude;
-if(window.claude)claude.use("downloads").then(d=>{downloads=d;$("png").hidden=$("exp").hidden=!d});
+$("png").hidden=$("exp").hidden=$("lib-exp").hidden=!!window.claude;
+if(window.claude)claude.use("downloads").then(d=>{downloads=d;$("png").hidden=$("exp").hidden=$("lib-exp").hidden=!d});
 $("png").onclick=()=>{
   if(!ready)return;
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
@@ -1160,7 +1217,7 @@ function cleanSession(x){
   const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),min:Math.max(0,Math.min(240,num(+d?.min))),obj:str(d?.obj,140),notes:str(d?.notes,3000),view:d?.view==="full"?"full":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
-      lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]])}))}))}));
+      lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&l.type!=="ink"&&l.type!=="free"?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
   return drills.length?{id:id(x.id),name:str(x.name,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),drills}:null;
 }
 $("imp").onclick=()=>$("imp-file").click();
@@ -1180,6 +1237,98 @@ $("imp-file").onchange=async e=>{
   if(!added.length)return toast("Esas sesiones ya estaban");
   go(sessions.indexOf(added[0]),0);added.forEach(save);
   toast(added.length===1?"1 sesión importada":added.length+" sesiones importadas");
+};
+
+/* ---------- Biblioteca de ejercicios ----------
+   Se guarda dentro de la app (en este dispositivo), aparte de las sesiones, para reutilizar ejercicios en otras sesiones.
+   Se puede exportar a un archivo (Archivos, iCloud, Drive…) y volver a importar. */
+const LIB_KEY="bm-biblioteca";
+let library=(()=>{const l=local.get(LIB_KEY);return Array.isArray(l)?l.filter(e=>e&&e.drill&&typeof e.id==="string").slice(0,300):[]})();
+const libSave=()=>local.set(LIB_KEY,library);
+const norm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
+libObjetivos();
+function thumbOf(d){
+  const f=d.frames[0]||frame(),W=320,mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
+  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=true;drawCourt(c,v);
+  f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
+  cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
+}
+$("ej-guardar").onclick=()=>{
+  if(!ready)return;
+  const d=clone(D()),i=library.findIndex(e=>e.src===d.id),entry={id:i>=0?library[i].id:uid(),src:d.id,savedAt:Date.now(),drill:d};
+  if(i>=0)library[i]=entry;else{if(library.length>=300)return toast("La biblioteca está llena (300 ejercicios)");library.unshift(entry)}
+  if(!libSave()){if(i<0)library.shift();return toast("No hay espacio para guardar más. Exporta la biblioteca y borra ejercicios")}
+  libObjetivos();toast(i>=0?"Actualizado en la biblioteca":"Guardado en la biblioteca ("+library.length+")");
+};
+const groupOf={
+  obj:e=>(e.drill.obj||"").trim()||"Sin objetivo",
+  min:e=>{const m=+e.drill.min||0;return m<=5?"Hasta 5 min":m<=10?"6 a 10 min":m<=15?"11 a 15 min":"Más de 15 min"},
+  fecha:e=>new Date(e.savedAt).toLocaleDateString("es",{month:"long",year:"numeric"}),
+  none:()=>""
+};
+function libRender(){
+  const q=norm($("lib-q").value),mode=$("lib-group").value;
+  const list=library.filter(e=>!q||norm([e.drill.name,e.drill.obj,e.drill.notes].join(" ")).includes(q));
+  const groups=new Map();
+  for(const e of list){const g=groupOf[mode](e),key=mode==="obj"?norm(g):g;if(!groups.has(key))groups.set(key,{name:g,items:[]});groups.get(key).items.push(e)}
+  let arr=[...groups.values()];
+  if(mode==="obj")arr.sort((a,b)=>(a.name==="Sin objetivo")-(b.name==="Sin objetivo")||a.name.localeCompare(b.name,"es"));
+  if(mode==="min")arr.sort((a,b)=>["Hasta 5 min","6 a 10 min","11 a 15 min","Más de 15 min"].indexOf(a.name)-["Hasta 5 min","6 a 10 min","11 a 15 min","Más de 15 min"].indexOf(b.name));
+  const nodes=[];
+  if(!list.length){const p=document.createElement("p");p.id="lib-empty";p.textContent=library.length?"Ningún ejercicio coincide con la búsqueda.":"Aún no hay ejercicios. Abre un ejercicio y pulsa «Guardar en biblioteca».";nodes.push(p)}
+  for(const g of arr){
+    if(g.name){const h=document.createElement("h3"),n=document.createElement("small");h.append(g.name+" ");n.textContent="("+g.items.length+")";h.append(n);nodes.push(h)}
+    const grid=document.createElement("div");grid.className="lib-grid";
+    for(const e of g.items){
+      const d=e.drill,card=document.createElement("div"),t=document.createElement("strong"),m=document.createElement("small"),row=document.createElement("div"),add=document.createElement("button"),del=document.createElement("button");
+      card.className="lib-card";t.textContent=d.name||"Sin nombre";
+      m.textContent=[d.obj,(d.min||0)+" min",new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join(" · ");
+      row.className="row";add.textContent="Añadir a la sesión";add.className="sp";del.textContent="Quitar";
+      add.onclick=()=>{
+        if(!ready)return;if(S().drills.length>=25)return toast("Máximo 25 ejercicios por sesión");
+        const c=cleanSession({drills:[clone(d)]}).drills[0];c.id=uid();S().drills.push(c);libClose();go(si,S().drills.length-1);save();toast("Ejercicio añadido a la sesión");
+      };
+      let sure=false;
+      del.onclick=()=>{
+        if(!sure){sure=true;del.textContent="¿Seguro?";setTimeout(()=>{sure=false;del.textContent="Quitar"},2500);return}
+        library=library.filter(x=>x!==e);libSave();libObjetivos();libRender();
+      };
+      row.append(add,del);card.append(thumbOf(d),t,m,row);grid.append(card);
+    }
+    nodes.push(grid);
+  }
+  $("lib-list").replaceChildren(...nodes);
+  $("lib-count").textContent=library.length+(library.length===1?" ejercicio":" ejercicios")+(q?" · "+list.length+" encontrados":"");
+}
+function libOpen(){if(window.claude&&!downloads)$("lib-exp").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
+function libClose(){$("biblio").hidden=true}
+$("ej-biblio").onclick=libOpen;$("lib-close").onclick=libClose;
+$("lib-q").oninput=libRender;$("lib-group").onchange=libRender;
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("biblio").hidden)libClose()});
+$("lib-exp").onclick=()=>{
+  if(!library.length)return toast("La biblioteca está vacía");
+  offer(new Blob([JSON.stringify({app:"pizarra-balonmano",v:1,library})],{type:"application/json"}),"biblioteca-balonmano-"+today()+".json","Biblioteca guardada");
+};
+$("lib-imp").onclick=()=>$("lib-file").click();
+$("lib-file").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;
+  let list;
+  try{const data=JSON.parse(await file.text());if(data.app!=="pizarra-balonmano"||!Array.isArray(data.library))throw 0;
+    list=data.library.slice(0,300).map(x=>{const d=cleanSession({drills:[x?.drill]})?.drills[0];return d?{id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:uid(),src:d.id,savedAt:Number.isFinite(x.savedAt)?x.savedAt:Date.now(),drill:d}:null}).filter(Boolean)}
+  catch{return toast("Ese archivo no es una biblioteca de Pizarra de Balonmano")}
+  // nunca se sobrescribe: lo que ya estaba igual se omite y lo distinto entra como otro ejercicio
+  let n=0;
+  for(const x of list){
+    const old=library.find(o=>o.id===x.id);
+    if(old){if(JSON.stringify(old.drill)===JSON.stringify(x.drill))continue;x.id=uid()}
+    if(library.length>=300)break;library.push(x);n++;
+  }
+  if(!n)return toast("Esos ejercicios ya estaban");
+  library.sort((a,b)=>b.savedAt-a.savedAt);
+  if(!libSave())return toast("No hay espacio para importar tantos ejercicios");
+  libObjetivos();libRender();toast(n===1?"1 ejercicio importado":n+" ejercicios importados");
 };
 
 /* ---------- Pizarra de tiempo muerto ---------- */
@@ -1391,7 +1540,7 @@ function dock(){
   if(!land){document.body.classList.remove("hide");maxLabel();return}
   const board=!$("pizarra").hidden;
   const els=board?[document.querySelector("nav"),$("reloj"),document.querySelector(".quick")]
-    :[document.querySelector("nav"),$("selbar"),$("toolbar"),$("undo-row"),$("steps-row")];
+    :[document.querySelector("nav"),$("toolbar"),$("steps-row")];
   for(const el of els){const mark=document.createComment("");el.before(mark);$("side").append(el);docked.push([el,mark])}
 }
 function maxLabel(){const h=document.body.classList.contains("hide");$("b-max").textContent=h?"⛶":"⛶ Ampliar";$("b-max").setAttribute("aria-label",h?"Mostrar los botones":"Ocultar los botones");$("b-max").setAttribute("aria-pressed",h)}
