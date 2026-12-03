@@ -83,7 +83,7 @@ label.inline{flex-direction:row;align-items:center;gap:6px}label.inline select{w
 #reloj.fin{background:var(--warn);color:var(--panel);border-color:var(--warn)}
 /* Pantalla girada: la pista usa todo el alto y los botones van en una columna lateral que se puede ocultar */
 #side,#b-max{display:none}
-body.land{--side:116px}
+body.land{--side:var(--sidew,116px)}
 body.land.hide{--side:0px}
 body.land #app{visibility:hidden}
 body.land #board-stage,body.land #editor-stage{visibility:visible;position:fixed;z-index:5;margin:0;height:auto;min-height:0;aspect-ratio:auto;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:calc(var(--side) + env(safe-area-inset-right,0px));background:var(--bg)}
@@ -95,8 +95,8 @@ body.land #side>*{flex:none}
 body.land #side button{min-height:34px;padding:3px 4px;font-size:14px;line-height:1.15}
 body.land #side nav{flex-direction:column;gap:4px}
 body.land #side #reloj{margin:0;min-width:0;font-size:24px}
-body.land #side .row,body.land #side .quick{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-body.land #side #tools .tool{max-width:none;min-width:0;min-height:44px;font-size:11px;line-height:1.05}
+body.land #side .row,body.land #side .quick{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:4px}
+body.land #side #tools .tool{max-width:none;min-width:0;min-height:44px;font-size:var(--tf,11px);line-height:1.05}
 body.land #side .quick .swatch{width:100%}
 body.land #side .actions{grid-column:1/-1;flex-direction:column}
 body.land #side #b-ink,body.land #side #b-lines,body.land #side #b-undo,body.land #side #b-menu,body.land #side #step-n,body.land #side #step-add,body.land #side #step-del,body.land #side #play,body.land #side #png{grid-column:1/-1;margin:0;text-align:center}
@@ -104,7 +104,7 @@ body.land #side #play{margin:0}
 body.land #side #toolbar{position:static}
 body.land #side .drop{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:auto;right:calc(var(--side) + env(safe-area-inset-right,0px));width:min(330px,60vw);max-height:none;align-content:flex-start}
 body.land #side .drop .row{display:flex}
-body.land #side .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.land #side .row{grid-template-columns:repeat(var(--cols,2),minmax(0,1fr))}
 body.land #side button{min-width:0;overflow:hidden}
 body.land #side #undo-row button{font-size:12px;padding:2px}
 body.land #side #undo-row>*{grid-column:1/-1;margin:0}
@@ -935,6 +935,7 @@ $("fondo").value=whiteCourt?"blanco":"color";
 $("fondo").onchange=e=>{whiteCourt=e.target.value==="blanco";local.set("bm-fondo",whiteCourt);render()};
 function render(){
   if($("entrenos").hidden||!ready)return;
+  if(document.body.classList.contains("land"))setSide();
   const {c,w,h}=fit($("editor"));if(!w)return;
   ev=makeView(w,h,viewMode(D()),needOf(F()),{flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;drawCourt(c,ev);
   let items=F().items,lines=F().lines;
@@ -1361,11 +1362,23 @@ function wantDock(){
   return touch&&innerWidth>=700&&!$("pizarra").hidden&&B.mode==="full";
 }
 // lleva los botones del modo actual a la columna lateral, o los devuelve a su sitio
+// ancho de la columna lateral: en Entrenos, la pista no ocupa todo el ancho, así que los botones aprovechan el sobrante
+function setSide(){
+  const b=document.body.style;
+  let w=Math.round(Math.max(116,Math.min(210,innerWidth*.16)));
+  if(document.body.classList.contains("land")&&$("pizarra").hidden){
+    let d;try{d=D()}catch(e){d=null}
+    if(!d){b.setProperty("--sidew","116px");b.setProperty("--cols",2);return}
+    const m=viewMode(d),asp=m==="full"?(d.orient==="v"?.5:2):m==="short"?1.25:1;
+    w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
+  }
+  b.setProperty("--sidew",w+"px");b.setProperty("--cols",w>=230?3:2);b.setProperty("--tf",w>=170?"14px":"11px");
+}
 function dock(){
   for(const [el,mark] of docked)mark.replaceWith(el);
   docked=[];
   const land=wasLand=wantDock();
-  document.body.classList.toggle("land",land);
+  document.body.classList.toggle("land",land);setSide();
   if(!land){document.body.classList.remove("hide");maxLabel();return}
   const board=!$("pizarra").hidden;
   const els=board?[document.querySelector("nav"),$("reloj"),document.querySelector(".quick")]
