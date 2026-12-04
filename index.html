@@ -234,6 +234,7 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
   <div class="row"><input id="lib-q" type="search" placeholder="Buscar por nombre, objetivo o explicación" aria-label="Buscar" style="flex:1 1 220px;width:auto"><select id="lib-group" aria-label="Agrupar por" style="width:auto"><option value="obj">Agrupar por objetivo</option><option value="min">Agrupar por duración</option><option value="fecha">Agrupar por fecha</option><option value="none">Sin agrupar</option></select></div>
   <div id="lib-list"></div>
   <div class="row"><button id="lib-exp">Exportar biblioteca</button><button id="lib-imp">Importar biblioteca</button><input id="lib-file" type="file" accept=".json,application/json" hidden><span class="hint" id="lib-count"></span></div>
+  <div class="row" id="lib-sync-row"><button id="lib-sync">Sincronizar con Google Drive</button><span class="hint" id="lib-sync-st"></span></div>
 </div>
 <div id="side"></div>
 <button id="b-max" aria-pressed="false">⛶</button>
@@ -1249,6 +1250,8 @@ $("imp-file").onchange=async e=>{
 const LIB_KEY="bm-biblioteca";
 let library=(()=>{const l=local.get(LIB_KEY);return Array.isArray(l)?l.filter(e=>e&&e.drill&&typeof e.id==="string").slice(0,300):[]})();
 const libSave=()=>local.set(LIB_KEY,library);
+let libDel=(()=>{const d=local.get("bm-biblioteca-borrados");return d&&typeof d==="object"&&!Array.isArray(d)?d:{}})();
+const libDelSave=()=>local.set("bm-biblioteca-borrados",libDel);
 const norm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
 function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
 libObjetivos();
@@ -1264,7 +1267,7 @@ $("ej-guardar").onclick=()=>{
   const d=clone(D()),i=library.findIndex(e=>e.src===d.id),entry={id:i>=0?library[i].id:uid(),src:d.id,savedAt:Date.now(),drill:d};
   if(i>=0)library[i]=entry;else{if(library.length>=300)return toast("La biblioteca está llena (300 ejercicios)");library.unshift(entry)}
   if(!libSave()){if(i<0)library.shift();return toast("No hay espacio para guardar más. Exporta la biblioteca y borra ejercicios")}
-  libObjetivos();toast(i>=0?"Actualizado en la biblioteca":"Guardado en la biblioteca ("+library.length+")");
+  libObjetivos();toast(i>=0?"Actualizado en la biblioteca":"Guardado en la biblioteca ("+library.length+")");driveSync(true);
 };
 const groupOf={
   obj:e=>(e.drill.obj||"").trim()||"Sin objetivo",
@@ -1297,7 +1300,7 @@ function libRender(){
       let sure=false;
       del.onclick=()=>{
         if(!sure){sure=true;del.textContent="¿Seguro?";setTimeout(()=>{sure=false;del.textContent="Quitar"},2500);return}
-        library=library.filter(x=>x!==e);libSave();libObjetivos();libRender();
+        library=library.filter(x=>x!==e);libDel[e.id]=Date.now();libDelSave();libSave();libObjetivos();libRender();driveSync(true);
       };
       row.append(add,del);card.append(thumbOf(d),t,m,row);grid.append(card);
     }
@@ -1306,7 +1309,7 @@ function libRender(){
   $("lib-list").replaceChildren(...nodes);
   $("lib-count").textContent=library.length+(library.length===1?" ejercicio":" ejercicios")+(q?" · "+list.length+" encontrados":"");
 }
-function libOpen(){if(window.claude&&!downloads)$("lib-exp").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
+function libOpen(){if(!window.claude&&navigator.onLine)gLoad().catch(()=>{});if(window.claude&&!downloads)$("lib-exp").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
 function libClose(){$("biblio").hidden=true}
 $("ej-biblio").onclick=libOpen;$("lib-close").onclick=libClose;
 $("lib-q").oninput=libRender;$("lib-group").onchange=libRender;
@@ -1315,25 +1318,90 @@ $("lib-exp").onclick=()=>{
   if(!library.length)return toast("La biblioteca está vacía");
   offer(new Blob([JSON.stringify({app:"pizarra-balonmano",v:1,library})],{type:"application/json"}),"biblioteca-balonmano-"+today()+".json","Biblioteca guardada");
 };
+// entradas de la biblioteca: solo se admite lo que la app sabe dibujar
+const cleanEntries=arr=>(Array.isArray(arr)?arr:[]).slice(0,300).map(x=>{const d=cleanSession({drills:[x?.drill]})?.drills[0];return d?{id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:uid(),src:d.id,savedAt:Number.isFinite(x.savedAt)?x.savedAt:Date.now(),drill:d}:null}).filter(Boolean);
 $("lib-imp").onclick=()=>$("lib-file").click();
 $("lib-file").onchange=async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   let list;
-  try{const data=JSON.parse(await file.text());if(data.app!=="pizarra-balonmano"||!Array.isArray(data.library))throw 0;
-    list=data.library.slice(0,300).map(x=>{const d=cleanSession({drills:[x?.drill]})?.drills[0];return d?{id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:uid(),src:d.id,savedAt:Number.isFinite(x.savedAt)?x.savedAt:Date.now(),drill:d}:null}).filter(Boolean)}
+  try{const data=JSON.parse(await file.text());if(data.app!=="pizarra-balonmano"||!Array.isArray(data.library))throw 0;list=cleanEntries(data.library)}
   catch{return toast("Ese archivo no es una biblioteca de Pizarra de Balonmano")}
   // nunca se sobrescribe: lo que ya estaba igual se omite y lo distinto entra como otro ejercicio
   let n=0;
   for(const x of list){
     const old=library.find(o=>o.id===x.id);
     if(old){if(JSON.stringify(old.drill)===JSON.stringify(x.drill))continue;x.id=uid()}
-    if(library.length>=300)break;library.push(x);n++;
+    if(library.length>=300)break;library.push(x);delete libDel[x.id];n++;
   }
   if(!n)return toast("Esos ejercicios ya estaban");
   library.sort((a,b)=>b.savedAt-a.savedAt);
   if(!libSave())return toast("No hay espacio para importar tantos ejercicios");
-  libObjetivos();libRender();toast(n===1?"1 ejercicio importado":n+" ejercicios importados");
+  libDelSave();libObjetivos();libRender();toast(n===1?"1 ejercicio importado":n+" ejercicios importados");driveSync(true);
 };
+
+/* ---------- Sincronizar la biblioteca con Google Drive ----------
+   Solo en la app instalada. Se guarda en la carpeta oculta de la app en tu Drive (nadie más la ve y no aparece entre tus archivos). */
+const GCLIENT="26981808708-b93ghhrr8du88vqknk7e1ssqfm66tkib.apps.googleusercontent.com",GSCOPE="https://www.googleapis.com/auth/drive.appdata",GFILE="biblioteca-balonmano.json";
+let gToken=null,gExp=0,gBusy=false;
+$("lib-sync-row").hidden=!!window.claude;
+const gValid=()=>!!gToken&&Date.now()<gExp-60000;
+function gLoad(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("offline"))};document.head.append(s)})}
+async function gAuth(){
+  // el permiso de Google debe pedirse justo al pulsar el botón (si no, iOS bloquea la ventana)
+  if(!window.google?.accounts?.oauth2)await gLoad();
+  return new Promise((ok,no)=>{
+    const tc=google.accounts.oauth2.initTokenClient({client_id:GCLIENT,scope:GSCOPE,
+      callback:r=>{if(r.error||!r.access_token)return no(new Error(r.error||"auth"));gToken=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok()},
+      error_callback:e=>no(new Error(e?.type||"popup"))});
+    tc.requestAccessToken({prompt:""});
+  });
+}
+async function gfetch(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{Authorization:"Bearer "+gToken,...(opt.headers||{})}});
+  if(!r.ok){const e=new Error("http");e.status=r.status;throw e}
+  return r;
+}
+const gFind=async()=>(await(await gfetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+GFILE+"'"))).json()).files?.[0]?.id||null;
+const gRead=async id=>(await gfetch("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media")).json();
+function gWrite(id,data){
+  const body=JSON.stringify(data);
+  if(id)return gfetch("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+  const bd="bm"+uid(),meta=JSON.stringify({name:GFILE,parents:["appDataFolder"]});
+  return gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},
+    body:"--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--"});
+}
+// une la biblioteca de este dispositivo con la de Drive: nada se pierde y lo borrado en un dispositivo se borra en todos
+function mergeLib(remote,remoteDel){
+  for(const [k,t] of Object.entries(remoteDel&&typeof remoteDel==="object"?remoteDel:{}))if(Number.isFinite(t)&&/^[\w-]{1,40}$/.test(k))libDel[k]=Math.max(libDel[k]||0,t);
+  const by=new Map();
+  for(const e of [...library,...remote]){const o=by.get(e.id);if(!o||e.savedAt>o.savedAt)by.set(e.id,e)}
+  library=[...by.values()].filter(e=>!(libDel[e.id]&&libDel[e.id]>=e.savedAt)).sort((a,b)=>b.savedAt-a.savedAt).slice(0,300);
+}
+function syncUi(txt){
+  const t=local.get("bm-drive-ultima");
+  $("lib-sync-st").textContent=txt||(t?"Última sincronización: "+new Date(t).toLocaleString("es",{dateStyle:"short",timeStyle:"short"}):"Aún sin sincronizar");
+  $("lib-sync").disabled=gBusy;
+}
+async function driveSync(silent){
+  if(window.claude||gBusy)return;
+  if(silent&&!gValid())return;   // sin permiso vigente, solo se sincroniza al pulsar el botón
+  if(!navigator.onLine)return silent||toast("Sin conexión: no se puede sincronizar");
+  gBusy=true;syncUi("Sincronizando…");
+  try{
+    if(!gValid())await gAuth();
+    const id=await gFind();let remote=[],rdel={};
+    if(id){const d=await gRead(id);remote=cleanEntries(d?.library);rdel=d?.deleted}
+    mergeLib(remote,rdel);libSave();libDelSave();
+    await gWrite(id,{app:"pizarra-balonmano",v:1,library,deleted:libDel});
+    local.set("bm-drive-ultima",Date.now());libObjetivos();if(!$("biblio").hidden)libRender();
+    silent||toast("Sincronizado con Google Drive ("+library.length+(library.length===1?" ejercicio)":" ejercicios)"));
+  }catch(e){
+    if(e.status===401||e.status===403)gToken=null;
+    silent||toast(e.status===403?"Google no permite el acceso a Drive. Revisa los permisos":e.message==="offline"?"No se pudo cargar Google. Comprueba la conexión y vuelve a pulsar":e.message==="access_denied"||e.message==="popup_closed"?"Sincronización cancelada":e.message==="popup_failed_to_open"?"El navegador bloqueó la ventana de Google. Vuelve a pulsar":"No se pudo sincronizar con Google Drive");
+  }finally{gBusy=false;syncUi()}
+}
+$("lib-sync").onclick=()=>driveSync(false);
+syncUi();
 
 /* ---------- Pizarra de tiempo muerto ---------- */
 const PENS=[["#ffffff","Blanco"],["#ffe45c","Amarillo"],["#101010","Negro"],["#ff4d3d","Rojo"]];
