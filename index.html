@@ -250,7 +250,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
       <div class="drop" id="d-text" hidden></div>
       <div class="drop" id="d-ink" hidden></div>
       <div class="drop" id="d-court" hidden>
-        <div class="row"><button id="v-half">Media pista</button><button id="v-full">Pista entera</button></div>
+        <div class="row"><button id="v-half">Media pista</button><button id="v-full">Pista entera</button><button id="v-blank">Media pista libre</button></div>
         <div class="row" id="v-half-opts"><span class="hint">Portería</span><button id="v-up">Arriba</button><button id="v-down">Abajo</button></div>
         <div class="row" id="v-full-opts" hidden><span class="hint">Pista</span><button id="v-vert">Vertical</button><button id="v-horiz">Horizontal</button></div>
         <div class="row"><label class="inline"><span>Fondo</span><select id="fondo"><option value="color">Color</option><option value="blanco">Blanco</option></select></label></div>
@@ -387,6 +387,7 @@ function makeView(w,h,mode,need=13.6,opts={}){
 // de esa zona conservan la media pista de 20 m para no perder nada.
 function viewMode(d){
   if(d.view==="full")return "full";
+  if(d.view==="blank")return "half"; // media pista libre: sin líneas ni porterías
   const low=d.frames.some(f=>f.items.some(i=>i.y>15.7)||f.lines.some(l=>l.pts.some(p=>p[1]>16)));
   return low?"half":"short";
 }
@@ -398,6 +399,7 @@ function drawCourt(c,v){
   c.transform(ex[0]-o[0],ex[1]-o[1],ey[0]-o[0],ey[1]-o[1],o[0],o[1]);
   const L=v.len;
   c.fillStyle=v.white?"#fff":"#5c97cf";c.fillRect(0,0,20,L);
+  if(v.blank){if(v.white){c.strokeStyle="#bbb";c.lineWidth=.08;c.strokeRect(.04,.04,19.92,L-.08)}c.restore();return}
   const ends=v.mode==="full"?[0,1]:[0];
   for(const e of ends){
     c.save();if(e){c.translate(0,40);c.scale(1,-1)}
@@ -1095,7 +1097,7 @@ function render(){
   if($("entrenos").hidden||!ready)return;
   if(document.body.classList.contains("land"))setSide();
   const {c,w,h}=fit($("editor"));if(!w)return;
-  ev=makeView(w,h,viewMode(D()),needOf(F()),{flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;drawCourt(c,ev);
+  ev=makeView(w,h,viewMode(D()),needOf(F()),{flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;ev.blank=D().view==="blank";drawCourt(c,ev);
   let items=F().items,lines=F().lines;
   if(anim){
     const a=D().frames[anim.i],b=D().frames[anim.i+1],t=anim.t;
@@ -1125,8 +1127,8 @@ function refresh(){
     n.textContent=`${i+1}. ${x.name||"Sin nombre"}`;b.append(n);b.setAttribute("aria-pressed",i===di);b.onclick=()=>go(si,i);li.append(b);return li}));
   for(const b of document.querySelectorAll("#toolbar [data-t]"))b.setAttribute("aria-pressed",b.dataset.t===tool);
   groupLabels();
-  $("v-half").setAttribute("aria-pressed",d.view==="half");$("v-full").setAttribute("aria-pressed",d.view==="full");
-  $("v-half-opts").hidden=d.view==="full";$("v-full-opts").hidden=d.view!=="full";
+  $("v-half").setAttribute("aria-pressed",d.view!=="full"&&d.view!=="blank");$("v-full").setAttribute("aria-pressed",d.view==="full");$("v-blank").setAttribute("aria-pressed",d.view==="blank");
+  $("v-half-opts").hidden=d.view==="full"||d.view==="blank";$("v-full-opts").hidden=d.view!=="full";
   $("v-up").setAttribute("aria-pressed",!d.flip);$("v-down").setAttribute("aria-pressed",!!d.flip);
   $("v-horiz").setAttribute("aria-pressed",d.orient==="h");$("v-vert").setAttribute("aria-pressed",d.orient!=="h");
   $("undo").disabled=!undoS.length;$("redo").disabled=!redoS.length;
@@ -1223,6 +1225,7 @@ $("v-half").onclick=()=>{
   if(out)toast("En media pista queda oculto lo dibujado en el otro campo");
   D().view="half";save();refresh()};
 $("v-full").onclick=()=>{D().view="full";save();refresh()};
+$("v-blank").onclick=()=>{D().view="blank";save();refresh()};
 const turn=(k,v)=>{stop();const d=D();if(d[k]===v||(k==="flip"&&!!d.flip===v))return;d[k]=v;save();refresh()};
 $("v-up").onclick=()=>turn("flip",false);$("v-down").onclick=()=>turn("flip",true);
 $("v-vert").onclick=()=>turn("orient","v");$("v-horiz").onclick=()=>turn("orient","h");
@@ -1425,7 +1428,7 @@ $("png").onclick=()=>{
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
   const d=D(),W=1200,mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6)),cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#5c97cf";c.fillRect(0,0,W,H);
-  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=whiteCourt;drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
+  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=whiteCourt;v.blank=d.view==="blank";drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
   cv.toBlob(b=>{if(b)offer(b,name,"Imagen guardada");else toast("No se pudo crear la imagen")},"image/png");
 };
@@ -1454,7 +1457,7 @@ function cleanSession(x){
   const pt=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
   const kinds=[...PLAYERS,"ball","text",...MATERIAL.map(m=>m[0])];
   if(!x||!Array.isArray(x.drills))return null;
-  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),view:d?.view==="full"?"full":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
+  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),view:d?.view==="full"?"full":d?.view==="blank"?"blank":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
       lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&!["ink","free","pass","passd","shot"].includes(l.type)?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
@@ -1494,7 +1497,7 @@ libObjetivos();
 function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
   const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
-  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;drawCourt(c,v);
+  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;v.blank=d.view==="blank";drawCourt(c,v);
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
 }
