@@ -1491,10 +1491,10 @@ const libDelSave=()=>local.set("bm-biblioteca-borrados",libDel);
 const norm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
 function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
 libObjetivos();
-function thumbOf(d,W=320,fr=d.frames[0]){
-  const f=fr||frame(),mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
+function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
+  const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
-  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=true;drawCourt(c,v);
+  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;drawCourt(c,v);
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
 }
@@ -1677,11 +1677,11 @@ async function libPdf(list){
     y-=6;
     // dibujo de cada paso (hasta 6): uno grande, o cuadrícula de dos columnas
     const frames=d.frames.slice(0,6),nf=frames.length,cols=nf===1?1:2,gap=12,rows=Math.ceil(nf/cols);
-    const probe=thumbOf(d,900,frames[0]),asp=probe.height/probe.width,cap=nf>1?14:0,maxH=nf===1?470:500;
+    const probe=thumbOf(d,900,frames[0],true),asp=probe.height/probe.width,cap=nf>1?14:0,maxH=nf===1?470:500;
     const cw=Math.min((CW-(cols-1)*gap)/cols,(maxH-(rows-1)*gap-rows*cap)/rows/asp);
     const ch=cw*asp,gridW=cols*cw+(cols-1)*gap,x0=M+(CW-gridW)/2;
     for(const [k,f] of frames.entries()){
-      const c=k%cols,r=Math.floor(k/cols),x=x0+c*(cw+gap),top=y-r*(ch+cap+gap),im=jpegOf(k?thumbOf(d,900,f):probe);
+      const c=k%cols,r=Math.floor(k/cols),x=x0+c*(cw+gap),top=y-r*(ch+cap+gap),im=jpegOf(k?thumbOf(d,900,f,true):probe);
       pg.imgs.push(im);const id=pg.imgs.length-1;
       if(nf>1)text(x,top-10,"Paso "+(k+1),10,true,.35);
       pg.ops+="q "+cw.toFixed(1)+" 0 0 "+ch.toFixed(1)+" "+x.toFixed(1)+" "+(top-cap-ch).toFixed(1)+" cm /Im"+id+" Do Q\n0.6 G "+x.toFixed(1)+" "+(top-cap-ch).toFixed(1)+" "+cw.toFixed(1)+" "+ch.toFixed(1)+" re S\n";
@@ -1735,11 +1735,11 @@ async function sesPdf(ses){
     y-=3;
     // dibujo: un paso, o hasta 4 pasos en cuadrícula de 2 columnas
     const frames=d.frames.slice(0,4),nf=frames.length,cols=nf===1?1:2,gap=4,rows=Math.ceil(nf/cols),cap=nf>1?8:0;
-    const probe=thumbOf(d,700,frames[0]),asp=probe.height/probe.width;
+    const probe=thumbOf(d,700,frames[0],true),asp=probe.height/probe.width;
     const maxH=ch*.56,w=Math.min((iw-(cols-1)*gap)/cols,(maxH-(rows-1)*gap-rows*cap)/rows/asp),h=w*asp,x0=x+pad+(iw-(cols*w+(cols-1)*gap))/2;
     for(const [k,f] of frames.entries()){
       const cc=k%cols,rr=Math.floor(k/cols),ix=x0+cc*(w+gap),it=y-rr*(h+cap+gap);
-      pg.imgs.push(jpegOf(k?thumbOf(d,700,f):probe));
+      pg.imgs.push(jpegOf(k?thumbOf(d,700,f,true):probe));
       if(nf>1)text(ix,it-6,"Paso "+(k+1),6,true,.35);
       pg.ops+="q "+w.toFixed(1)+" 0 0 "+h.toFixed(1)+" "+ix.toFixed(1)+" "+(it-cap-h).toFixed(1)+" cm /Im"+(pg.imgs.length-1)+" Do Q\n0.6 G "+ix.toFixed(1)+" "+(it-cap-h).toFixed(1)+" "+w.toFixed(1)+" "+h.toFixed(1)+" re S\n";
     }
