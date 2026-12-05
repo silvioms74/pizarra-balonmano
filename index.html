@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
 /* Layout: barra superior con dos modos; Entrenos = lista | pista | notas (apilado en móvil); Tiempo muerto = pista a pantalla completa */
-:root{--tint:#d9e6f7;--tint-line:#a9c1e4;--save-bg:#d8f0de;--save-line:#5aa874;--bg:#eef1f4;--panel:#fff;--fg:#101a2b;--muted:#5a6678;--line:#d3d9e2;--accent:#1455c0;--on-accent:#fff;--warn:#c4361d;
+:root{--tint3:#e7ddf5;--tint3-line:#b6a3da;--tint2:#f6e8c8;--tint2-line:#d9bd78;--tint:#d9e6f7;--tint-line:#a9c1e4;--save-bg:#d8f0de;--save-line:#5aa874;--bg:#eef1f4;--panel:#fff;--fg:#101a2b;--muted:#5a6678;--line:#d3d9e2;--accent:#1455c0;--on-accent:#fff;--warn:#c4361d;
 --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--save-bg:#1d3a2a;--save-line:#3d7a58;--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}}
-:root[data-theme="dark"]{--save-bg:#1d3a2a;--save-line:#3d7a58;--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tint3:#261f3d;--tint3-line:#5d4c8c;--tint2:#33291a;--tint2-line:#7a6232;--save-bg:#1d3a2a;--save-line:#3d7a58;--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}}
+:root[data-theme="dark"]{--tint3:#261f3d;--tint3-line:#5d4c8c;--tint2:#33291a;--tint2-line:#7a6232;--save-bg:#1d3a2a;--save-line:#3d7a58;--tint:#1c2c47;--tint-line:#35507a;--bg:#0d131f;--panel:#172132;--fg:#eaf0f8;--muted:#9aa7bb;--line:#2b3950;--accent:#ffd23f;--on-accent:#131a26;--warn:#ff7a5c;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--body)}
@@ -57,6 +57,8 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 #entrenos{flex:1;min-height:0;overflow:auto;display:grid;gap:12px;grid-template-columns:220px minmax(0,1fr) 200px;align-content:start}
 /* orden: Ficha del ejercicio, dibujo, Sesión */
 #entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Dibujo"]{order:2}#entrenos>section[aria-label="Sesión"]{order:3}
+#entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:1}#entrenos>section[aria-label^="Copia"]{order:4;grid-column:3;grid-row:2}#entrenos>section[aria-label="Dibujo"],#entrenos>section[aria-label^="Ficha"]{grid-row:1/span 2}
+#entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:1}#entrenos>section[aria-label^="Copia"]{order:4;grid-column:3;grid-row:2}#entrenos>section[aria-label="Dibujo"]{grid-row:1/span 2}#entrenos>section[aria-label^="Ficha"]{grid-row:1/span 2}
 .col{display:flex;flex-direction:column;gap:8px;min-width:0}
 /* sesión y ficha del ejercicio: panel sombreado para distinguirlos de la pista y sus botones */
 #biblio{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-block:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -70,6 +72,10 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 .lib-card strong{overflow-wrap:anywhere}.lib-card small{color:var(--muted);overflow-wrap:anywhere}
 #lib-empty{color:var(--muted);padding:20px 0}
 #entrenos>section:nth-child(1),#entrenos>section:nth-child(3){background:var(--tint);border:1px solid var(--tint-line);border-radius:12px;padding:12px;align-self:start}
+#entrenos>section:nth-child(3){background:var(--tint2);border-color:var(--tint2-line)}
+#entrenos>section:nth-child(4){background:var(--tint3);border:1px solid var(--tint3-line);border-radius:12px;padding:12px;align-self:start}
+.pc{display:contents}
+#secbar{display:none}
 #editor-stage{height:calc(100vh - 240px);min-height:420px}
 h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-spacing:.05em}
 #lista{display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
@@ -77,7 +83,7 @@ h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-s
 #lista small{white-space:nowrap;font-variant-numeric:tabular-nums}
 #total{font:700 20px var(--display);font-variant-numeric:tabular-nums}
 .hint,#estado{color:var(--muted);font-size:13px;margin:0}
-@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="full"]{height:82vh}}
+@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section{grid-column:auto!important;grid-row:auto!important}#entrenos>section[aria-label^="Copia"]{order:3}#entrenos>section[aria-label="Sesión"]{order:2}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="full"]{height:82vh}}
 
 #pizarra{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #board-stage{flex:1;margin-inline:-12px}
@@ -135,6 +141,44 @@ body.land #side #steps-row,body.land #side #b-steps{grid-template-columns:1fr 1f
 body.land #side #b-play{grid-column:1/-1;margin:0}
 body.land #side #b-step-n{order:-1;grid-column:1/-1;font-size:14px;text-align:center}
 body.land #side #step-n{order:-1;font-size:14px}
+/* Entrenos en horizontal: cada sección ocupa toda la pantalla, sin desplazarse */
+body.land #secbar{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+body.land #side #secbar button{min-height:34px;padding:3px 4px;font-size:13px;line-height:1.1}
+body.land #side #secbar [data-s=pista],body.land #side #secbar [data-s=copia]{grid-column:1/-1}
+body.land[data-sec]:not([data-sec=pista]) #side #toolbar,body.land[data-sec]:not([data-sec=pista]) #side #steps-row{display:none}
+body.land[data-sec]:not([data-sec=pista]) #editor-stage,body.land:not(.board)[data-sec]:not([data-sec=pista]) #b-max{visibility:hidden;pointer-events:none}
+#secbar .sm{display:none}
+@media (max-height:460px){
+body.land #side{gap:3px;padding-top:3px;padding-bottom:3px}
+body.land #side nav{flex-direction:row;gap:3px}
+body.land #side nav button{min-height:30px;font-size:11px;padding:2px;flex:1}
+body.land #side #secbar{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+body.land #side #secbar [data-s=pista],body.land #side #secbar [data-s=copia]{grid-column:auto}
+body.land #side #secbar button{min-height:30px;font-size:11px;padding:2px}
+#secbar .lg{display:none}#secbar .sm{display:inline}
+body.land #side #tools .tool{min-height:36px;font-size:10.5px}
+body.land #side .row,body.land #side .quick{gap:3px}
+body.land #side button{min-height:30px}
+body.land #side #steps-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.land #side #reloj{min-height:30px;font-size:20px}
+body.land #side #b-court,body.land #side #b-ink,body.land #side #b-undo,body.land #side #b-menu{grid-column:auto}
+body.land #side #b-steps{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
+body.land #side #b-step-n{order:0;grid-column:auto;font-size:12px}
+body.land #side #b-step-add,body.land #side #b-step-del,body.land #side #b-play{grid-column:auto;font-size:11px}
+body.land #side .actions{flex-direction:row}
+body.land #side .actions button{font-size:11px;padding:2px}
+body.land #side #step-n{order:0;grid-column:auto;font-size:12px;text-align:center}
+body.land #side #step-add,body.land #side #step-del,body.land #side #play{grid-column:auto;font-size:11px}
+}
+body.land #entrenos>section.sec-on{display:grid!important;visibility:visible;position:fixed;z-index:6;margin:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:calc(var(--side) + env(safe-area-inset-right,0px));border-radius:0;border-width:0;padding:10px 14px;gap:12px;align-self:stretch;height:auto;align-content:stretch;overflow:auto;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr);align-items:stretch}
+body.land #entrenos>section.sec-on .pc{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+body.land #entrenos>section.sec-on h2{font-size:15px;margin:0}
+body.land #entrenos>section.sec-on .field{min-height:0;height:100%}
+body.land #entrenos>section.sec-on #ej-notas{flex:1;min-height:0;max-height:none}
+body.land #entrenos>section.sec-on #lista{flex:1;min-height:0;overflow:auto}
+body.land #entrenos>section.sec-on .row button{flex:1 1 auto}
+body.land #entrenos>section.sec-on label>*{font-size:14px}
+body.land[data-sec]:not([data-sec=pista]) #entrenos>section[aria-label="Dibujo"]{display:none}
 body.land.hide #b-max{top:auto;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);min-height:28px;min-width:44px;padding:2px 8px;opacity:.6}
 body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-area-inset-top,0px));left:calc(6px + env(safe-area-inset-left,0px));min-height:36px;padding:4px 10px;opacity:.85}
 /* al arrastrar por la pista no se debe seleccionar el texto de los botones */
@@ -154,23 +198,26 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
   </nav>
   <button id="reloj" title="Iniciar o pausar el minuto">1:00</button>
 </header>
+<div class="row" id="secbar" role="group" aria-label="Secciones de Entrenos">
+  <button data-s="pista" aria-pressed="true">Pista</button><button data-s="ficha" aria-pressed="false">Ficha</button><button data-s="sesion" aria-pressed="false">Sesión</button><button data-s="copia" aria-pressed="false"><span class="lg">Copia y biblioteca</span><span class="sm">Copia</span></button>
+</div>
 
 <main id="entrenos">
   <section class="col" aria-label="Sesión">
+    <div class="pc">
     <label>Sesión<select id="sesiones"></select></label>
     <div class="row"><button id="ses-nueva">Nueva sesión</button><button id="ses-borrar">Borrar</button></div>
     <label>Nombre de la sesión<input id="ses-nombre" maxlength="60"></label>
     <label>Fecha<input id="ses-fecha" type="date"></label>
+    <div class="row"><button id="ses-pdf">Guardar sesión en PDF</button></div>
+    </div>
+    <div class="pc pc-list">
     <h2>Ejercicios</h2>
     <ol id="lista"></ol>
     <div id="total"></div>
-    <div class="row"><button id="ses-pdf">Guardar sesión en PDF</button></div>
     <div class="row"><button id="ej-nuevo">Añadir ejercicio</button><button id="ej-copiar">Duplicar</button></div>
-    <div class="row"><button id="ej-guardar">Guardar en biblioteca</button><button id="ej-biblio">Biblioteca</button></div>
     <div class="row"><button id="ej-subir">Subir</button><button id="ej-bajar">Bajar</button><button id="ej-borrar">Quitar</button></div>
-    <h2>Copia de seguridad</h2>
-    <div class="row"><button id="exp">Exportar sesiones</button><button id="imp">Importar</button><input id="imp-file" type="file" accept=".json,application/json" hidden></div>
-    <p id="estado" role="status">Cargando tus sesiones…</p>
+    </div>
   </section>
 
   <section class="col" aria-label="Dibujo">
@@ -201,10 +248,12 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
   </section>
 
   <section class="col" aria-label="Ficha del ejercicio">
+    <div class="pc">
     <h2>Ficha</h2>
     <label>Nombre del ejercicio<input id="ej-nombre" maxlength="60"></label>
     <label>Duración (minutos)<input id="ej-min" type="number" min="0" max="240" inputmode="numeric"></label>
     <label>Objetivo<input id="ej-obj" list="obj-list" maxlength="140"><datalist id="obj-list"></datalist></label>
+    </div>
     <div class="field"><span id="ej-notas-l">Explicación y variantes</span>
       <div id="rt-tb" role="toolbar" aria-label="Formato del texto">
         <button type="button" data-c="bold" title="Negrita" aria-label="Negrita"><b>N</b></button>
@@ -219,6 +268,19 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
         <button type="button" data-c="ol" title="Lista numerada" aria-label="Lista numerada"><span class="n">1.</span></button>
       </div>
       <div id="ej-notas" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ej-notas-l" spellcheck="true"></div>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Copia y biblioteca">
+    <div class="pc">
+    <h2>Biblioteca</h2>
+    <p class="hint">Guarda en tu biblioteca el ejercicio abierto, o abre la biblioteca para buscar, agrupar, crear PDF, exportar y sincronizar con Google Drive.</p>
+    <div class="row"><button id="ej-guardar">Guardar en biblioteca</button><button id="ej-biblio">Biblioteca</button></div>
+    </div>
+    <div class="pc">
+    <h2>Copia de seguridad</h2>
+    <div class="row"><button id="exp">Exportar sesiones</button><button id="imp">Importar</button><input id="imp-file" type="file" accept=".json,application/json" hidden></div>
+    <p id="estado" role="status">Cargando tus sesiones…</p>
     </div>
   </section>
 </main>
@@ -1989,10 +2051,14 @@ function wantDock(){
 function setSide(){
   const b=document.body.style;
   let w=Math.round(Math.max(116,Math.min(210,innerWidth*.16)));
-  if(document.body.classList.contains("land")&&$("pizarra").hidden){
+  if(document.body.classList.contains("land")&&$("pizarra").hidden&&(document.body.dataset.sec||"pista")==="pista"){
     let d;try{d=D()}catch(e){d=null}
     if(!d){b.setProperty("--sidew","116px");b.setProperty("--cols",2);return}
     const m=viewMode(d),asp=m==="full"?(d.orient==="v"?.5:2):m==="short"?1.25:1;
+    w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
+  }
+  else if(document.body.classList.contains("land")&&!$("pizarra").hidden){
+    const asp=B.mode==="full"?.5:1.5;
     w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
   }
   b.setProperty("--sidew",w+"px");b.setProperty("--cols",w>=230?3:2);b.setProperty("--tf",w>=170?"14px":"11px");
@@ -2005,9 +2071,19 @@ function dock(){
   if(!land){document.body.classList.remove("hide");maxLabel();return}
   const board=!$("pizarra").hidden;
   const els=board?[document.querySelector("nav"),$("reloj"),document.querySelector(".quick")]
-    :[document.querySelector("nav"),$("toolbar"),$("steps-row")];
+    :[document.querySelector("nav"),$("secbar"),$("toolbar"),$("steps-row")];
   for(const el of els){const mark=document.createComment("");el.before(mark);$("side").append(el);docked.push([el,mark])}
 }
+let sec="pista";
+const SECS={ficha:"Ficha",sesion:"Sesión",copia:"Copia"};
+function setSec(k){
+  sec=k;document.body.dataset.sec=k;
+  for(const b of $("secbar").children)b.setAttribute("aria-pressed",b.dataset.s===k);
+  for(const el of document.querySelectorAll("#entrenos>section"))el.classList.toggle("sec-on",!!SECS[k]&&el.getAttribute("aria-label").startsWith(SECS[k]));
+  if(k!=="pista"){document.body.classList.remove("hide");maxLabel()}
+  render();
+}
+for(const b of $("secbar").children)b.onclick=()=>setSec(b.dataset.s);
 function maxLabel(){const h=document.body.classList.contains("hide");$("b-max").textContent=h?"⛶":"⛶ Ampliar";$("b-max").setAttribute("aria-label",h?"Mostrar los botones":"Ocultar los botones");$("b-max").setAttribute("aria-pressed",h)}
 $("b-max").onclick=()=>{document.body.classList.toggle("hide");drop(null);menu(false);maxLabel()};
 maxLabel();
