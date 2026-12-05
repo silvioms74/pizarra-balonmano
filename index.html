@@ -189,7 +189,6 @@ body.land #entrenos>section.sec-on .field{min-height:0;height:100%}
 body.land #entrenos>section.sec-on #ej-notas{flex:1;min-height:0;max-height:none}
 body.land #entrenos>section.sec-on #lista{flex:1;min-height:0;overflow:auto}
 body.land #entrenos>section.sec-on .row button{flex:1 1 auto}
-body.land #entrenos>section.sec-on label>*{font-size:14px}
 body.land[data-sec]:not([data-sec=pista]) #entrenos>section[aria-label="Dibujo"]{display:none}
 body.land.hide #b-max{top:auto;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);min-height:28px;min-width:44px;padding:2px 8px;opacity:.6}
 body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-area-inset-top,0px));left:calc(6px + env(safe-area-inset-left,0px));min-height:36px;padding:4px 10px;opacity:.85}
@@ -199,6 +198,16 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
 #text-input{position:fixed;z-index:19;left:0;top:0;width:auto;transform-origin:50% 50%;font:600 16px/1.2 "Barlow",sans-serif;text-align:center;resize:none;overflow:hidden;white-space:pre;border:2px dashed #ff7a00;border-radius:4px;padding:8px;box-sizing:content-box;background:transparent;outline:none;margin:0;min-height:0;caret-color:#ff7a00}
 #text-input[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:20;max-width:90%}
+/* Sesión: tamaños unificados y compactos para ver 9 ejercicios sin desplazarse */
+body #entrenos>section.col[aria-label="Sesión"]{gap:5px;padding:8px 10px}
+body #entrenos>section.col[aria-label="Sesión"] .pc{gap:5px}
+body #entrenos>section.col[aria-label="Sesión"] button,body #entrenos>section.col[aria-label="Sesión"] input,body #entrenos>section.col[aria-label="Sesión"] select{min-height:30px;height:30px;font-size:12px;line-height:1.1;padding:2px 8px}
+body #entrenos>section.col[aria-label="Sesión"] #lista button{min-height:24px;height:24px;font-size:11px;padding:2px 8px}
+body #entrenos>section.col[aria-label="Sesión"] label{font-size:0;gap:0}
+body #entrenos>section.col[aria-label="Sesión"] h2{font-size:13px;margin:2px 0 0}
+body #entrenos>section.col[aria-label="Sesión"] .row{gap:4px}
+body #entrenos>section.col[aria-label="Sesión"] .row button{flex:1 1 0;min-width:0}
+body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
 </style>
 
 <div id="app">
@@ -218,15 +227,14 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
   <section class="col" aria-label="Sesión">
     <div class="pc">
     <label>Sesión<select id="sesiones"></select></label>
-    <div class="row"><button id="ses-nueva">Nueva sesión</button><button id="ses-borrar">Borrar</button></div>
+    <div class="row"><button id="ses-nueva">Nueva</button><button id="ses-borrar">Borrar</button><button id="ses-pdf" title="Guardar la sesión en PDF">PDF</button></div>
     <label>Nombre de la sesión<input id="ses-nombre" maxlength="60"></label>
     <label>Fecha<input id="ses-fecha" type="date"></label>
-    <div class="row"><button id="ses-pdf">Guardar sesión en PDF</button></div>
     </div>
     <div class="pc pc-list">
     <h2>Ejercicios</h2>
     <ol id="lista"></ol>
-    <div class="row"><button id="ej-nuevo">Añadir ejercicio</button><button id="ej-copiar">Duplicar</button></div>
+    <div class="row"><button id="ej-nuevo">+ Añadir</button><button id="ej-copiar">Duplicar</button></div>
     <div class="row"><button id="ej-subir">Subir</button><button id="ej-bajar">Bajar</button><button id="ej-borrar">Quitar</button></div>
     </div>
   </section>
