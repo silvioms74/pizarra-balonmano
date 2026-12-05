@@ -57,8 +57,7 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 #entrenos{flex:1;min-height:0;overflow:auto;display:grid;gap:12px;grid-template-columns:220px minmax(0,1fr) 200px;align-content:start}
 /* orden: Ficha del ejercicio, dibujo, Sesión */
 #entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Dibujo"]{order:2}#entrenos>section[aria-label="Sesión"]{order:3}
-#entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:1}#entrenos>section[aria-label^="Copia"]{order:4;grid-column:3;grid-row:2}#entrenos>section[aria-label="Dibujo"],#entrenos>section[aria-label^="Ficha"]{grid-row:1/span 2}
-#entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:1}#entrenos>section[aria-label^="Copia"]{order:4;grid-column:3;grid-row:2}#entrenos>section[aria-label="Dibujo"]{grid-row:1/span 2}#entrenos>section[aria-label^="Ficha"]{grid-row:1/span 2}
+#entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:1/span 2}#entrenos>section[aria-label^="Copia"]{order:4;grid-column:1;grid-row:2}#entrenos>section[aria-label="Dibujo"]{grid-row:1/span 2}#entrenos>section[aria-label^="Ficha"]{grid-row:1}
 .col{display:flex;flex-direction:column;gap:8px;min-width:0}
 /* sesión y ficha del ejercicio: panel sombreado para distinguirlos de la pista y sus botones */
 #biblio{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-block:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -83,6 +82,19 @@ h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-s
 #lista small{white-space:nowrap;font-variant-numeric:tabular-nums}
 #total{font:700 20px var(--display);font-variant-numeric:tabular-nums}
 .hint,#estado{color:var(--muted);font-size:13px;margin:0}
+@media (min-width:1001px){
+#entrenos{grid-template-rows:auto 1fr}
+body:not(.land) #entrenos>section[aria-label^="Copia"]{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:10px}
+body:not(.land) #entrenos>section[aria-label^="Copia"] .pc{display:contents}
+body:not(.land) #entrenos>section[aria-label^="Copia"] .row{display:contents}
+body:not(.land) #entrenos>section[aria-label^="Copia"] h2{grid-column:1/-1;margin:0;font-size:14px}
+body:not(.land) #entrenos>section[aria-label^="Copia"] .pc:nth-child(2) h2,body:not(.land) #entrenos>section[aria-label^="Copia"] .hint{display:none}
+body:not(.land) #entrenos>section[aria-label^="Copia"] button{min-height:34px;padding:4px 6px;font-size:12.5px;width:100%}
+body:not(.land) #entrenos>section[aria-label^="Copia"] #estado{grid-column:1/-1;margin:0;font-size:12px}
+body:not(.land) #entrenos>section[aria-label^="Ficha"]{padding:10px 12px}
+body:not(.land) #entrenos>section[aria-label^="Ficha"] input{padding:5px 8px;min-height:0}
+body:not(.land) #entrenos>section[aria-label^="Ficha"] #ej-notas{min-height:70px;height:90px}
+}
 @media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section{grid-column:auto!important;grid-row:auto!important}#entrenos>section[aria-label^="Copia"]{order:3}#entrenos>section[aria-label="Sesión"]{order:2}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="full"]{height:82vh}}
 
 #pizarra{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
