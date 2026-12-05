@@ -77,8 +77,8 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 #secbar{display:none}
 #editor-stage{height:calc(100vh - 240px);min-height:420px}
 h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-spacing:.05em}
-#lista{display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
-#lista button{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:left}
+#lista{display:flex;flex-direction:column;gap:2px;list-style:none;margin:0;padding:0}
+#lista button{width:100%;display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;font-size:11px;line-height:1.15;min-height:24px;height:24px;padding:2px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #lista small{white-space:nowrap;font-variant-numeric:tabular-nums}
 #total{font:700 20px var(--display);font-variant-numeric:tabular-nums}
 .hint,#estado{color:var(--muted);font-size:13px;margin:0}
@@ -226,7 +226,6 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
     <div class="pc pc-list">
     <h2>Ejercicios</h2>
     <ol id="lista"></ol>
-    <div id="total"></div>
     <div class="row"><button id="ej-nuevo">Añadir ejercicio</button><button id="ej-copiar">Duplicar</button></div>
     <div class="row"><button id="ej-subir">Subir</button><button id="ej-bajar">Bajar</button><button id="ej-borrar">Quitar</button></div>
     </div>
@@ -263,7 +262,6 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
     <div class="pc">
     <h2>Ficha</h2>
     <label>Nombre del ejercicio<input id="ej-nombre" maxlength="60"></label>
-    <label>Duración (minutos)<input id="ej-min" type="number" min="0" max="240" inputmode="numeric"></label>
     <label>Objetivo<input id="ej-obj" list="obj-list" maxlength="140"><datalist id="obj-list"></datalist></label>
     </div>
     <div class="field"><span id="ej-notas-l">Explicación y variantes</span>
@@ -340,7 +338,7 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
 </div>
 <div id="biblio" role="dialog" aria-label="Biblioteca de ejercicios" hidden>
   <div class="row"><h2>Biblioteca de ejercicios</h2><button id="lib-close" class="sp">Cerrar</button></div>
-  <div class="row"><input id="lib-q" type="search" placeholder="Buscar por nombre, objetivo o explicación" aria-label="Buscar" style="flex:1 1 220px;width:auto"><select id="lib-group" aria-label="Agrupar por" style="width:auto"><option value="obj">Agrupar por objetivo</option><option value="min">Agrupar por duración</option><option value="fecha">Agrupar por fecha</option><option value="none">Sin agrupar</option></select></div>
+  <div class="row"><input id="lib-q" type="search" placeholder="Buscar por nombre, objetivo o explicación" aria-label="Buscar" style="flex:1 1 220px;width:auto"><select id="lib-group" aria-label="Agrupar por" style="width:auto"><option value="obj">Agrupar por objetivo</option><option value="fecha">Agrupar por fecha</option><option value="none">Sin agrupar</option></select></div>
   <div id="lib-list"></div>
   <div class="row"><button id="lib-pdf">Guardar en PDF</button><button id="lib-exp">Exportar biblioteca</button><button id="lib-imp">Importar biblioteca</button><input id="lib-file" type="file" accept=".json,application/json" hidden><span class="hint" id="lib-count"></span></div>
   <div class="row" id="lib-sync-row"><button id="lib-sync">Sincronizar con Google Drive</button><span class="hint" id="lib-sync-st"></span></div>
@@ -830,7 +828,7 @@ const inkDone=l=>({...l,pts:simplify(l.pts,.012)});
 
 /* ---------- Datos de los entrenos ---------- */
 const frame=()=>({items:[],lines:[]});
-const newDrill=n=>({id:uid(),name:"Ejercicio "+n,min:10,obj:"",notes:"",view:"half",frames:[frame()]});
+const newDrill=n=>({id:uid(),name:"Ejercicio "+n,obj:"",notes:"",view:"half",frames:[frame()]});
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const newSession=()=>({id:uid(),name:"Nueva sesión",date:today(),drills:[newDrill(1)]});
 
@@ -1114,10 +1112,9 @@ function refresh(){
   const s=S(),d=D();
   $("sesiones").replaceChildren(...sessions.map((x,i)=>new Option((x.name||"Sin nombre")+(x.date?" · "+x.date.split("-").reverse().join("/"):""),i,false,i===si)));
   const put=(id,v)=>{if(document.activeElement!==$(id))$(id).value=v};
-  put("ses-nombre",s.name);put("ses-fecha",s.date);put("ej-nombre",d.name);put("ej-min",d.min);put("ej-obj",d.obj);loadEditor(d);
-  $("lista").replaceChildren(...s.drills.map((x,i)=>{const li=document.createElement("li"),b=document.createElement("button"),n=document.createElement("span"),m=document.createElement("small");
-    n.textContent=`${i+1}. ${x.name||"Sin nombre"}`;m.textContent=(x.min||0)+" min";b.append(n,m);b.setAttribute("aria-pressed",i===di);b.onclick=()=>go(si,i);li.append(b);return li}));
-  $("total").textContent="Total: "+s.drills.reduce((a,x)=>a+(+x.min||0),0)+" min";
+  put("ses-nombre",s.name);put("ses-fecha",s.date);put("ej-nombre",d.name);put("ej-obj",d.obj);loadEditor(d);
+  $("lista").replaceChildren(...s.drills.map((x,i)=>{const li=document.createElement("li"),b=document.createElement("button"),n=document.createElement("span");
+    n.textContent=`${i+1}. ${x.name||"Sin nombre"}`;b.append(n);b.setAttribute("aria-pressed",i===di);b.onclick=()=>go(si,i);li.append(b);return li}));
   for(const b of document.querySelectorAll("#toolbar [data-t]"))b.setAttribute("aria-pressed",b.dataset.t===tool);
   groupLabels();
   $("v-half").setAttribute("aria-pressed",d.view==="half");$("v-full").setAttribute("aria-pressed",d.view==="full");
@@ -1287,8 +1284,8 @@ $("ej-copiar").onclick=()=>{if(!ready)return;if(S().drills.length>=25)return toa
 const swap=n=>{const a=S().drills;[a[di],a[di+n]]=[a[di+n],a[di]];di+=n;save();refresh()};
 $("ej-subir").onclick=()=>swap(-1);$("ej-bajar").onclick=()=>swap(1);
 confirmBtn("ej-borrar",()=>{S().drills.splice(di,1);go(si,Math.max(0,di-1));save()});
-for(const [id,obj,key] of [["ses-nombre",S,"name"],["ses-fecha",S,"date"],["ej-nombre",D,"name"],["ej-min",D,"min"],["ej-obj",D,"obj"]])
-  $(id).addEventListener("input",e=>{if(!ready)return;obj()[key]=key==="min"?Math.max(0,Math.min(240,+e.target.value||0)):e.target.value;save();refresh()});
+for(const [id,obj,key] of [["ses-nombre",S,"name"],["ses-fecha",S,"date"],["ej-nombre",D,"name"],["ej-obj",D,"obj"]])
+  $(id).addEventListener("input",e=>{if(!ready)return;obj()[key]=e.target.value;save();refresh()});
 
 /* ---------- Texto con formato (explicación y variantes) ----------
    Se guarda como HTML mínimo y saneado en d.rich (solo b, i, u, mark, br, p, ul, ol, li y alineación)
@@ -1449,7 +1446,7 @@ function cleanSession(x){
   const pt=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
   const kinds=[...PLAYERS,"ball","text",...MATERIAL.map(m=>m[0])];
   if(!x||!Array.isArray(x.drills))return null;
-  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),min:Math.max(0,Math.min(240,num(+d?.min))),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),view:d?.view==="full"?"full":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
+  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),view:d?.view==="full"?"full":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
       lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&!["ink","free","pass","passd","shot"].includes(l.type)?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
@@ -1502,7 +1499,6 @@ $("ej-guardar").onclick=()=>{
 };
 const groupOf={
   obj:e=>(e.drill.obj||"").trim()||"Sin objetivo",
-  min:e=>{const m=+e.drill.min||0;return m<=5?"Hasta 5 min":m<=10?"6 a 10 min":m<=15?"11 a 15 min":"Más de 15 min"},
   fecha:e=>new Date(e.savedAt).toLocaleDateString("es",{month:"long",year:"numeric"}),
   none:()=>""
 };
@@ -1513,7 +1509,6 @@ function libRender(){
   for(const e of list){const g=groupOf[mode](e),key=mode==="obj"?norm(g):g;if(!groups.has(key))groups.set(key,{name:g,items:[]});groups.get(key).items.push(e)}
   let arr=[...groups.values()];
   if(mode==="obj")arr.sort((a,b)=>(a.name==="Sin objetivo")-(b.name==="Sin objetivo")||a.name.localeCompare(b.name,"es"));
-  if(mode==="min")arr.sort((a,b)=>["Hasta 5 min","6 a 10 min","11 a 15 min","Más de 15 min"].indexOf(a.name)-["Hasta 5 min","6 a 10 min","11 a 15 min","Más de 15 min"].indexOf(b.name));
   libShown=arr.flatMap(g=>g.items);
   const nodes=[];
   if(!list.length){const p=document.createElement("p");p.id="lib-empty";p.textContent=library.length?"Ningún ejercicio coincide con la búsqueda.":"Aún no hay ejercicios. Abre un ejercicio y pulsa «Guardar en biblioteca».";nodes.push(p)}
@@ -1523,7 +1518,7 @@ function libRender(){
     for(const e of g.items){
       const d=e.drill,card=document.createElement("div"),t=document.createElement("strong"),m=document.createElement("small"),row=document.createElement("div"),add=document.createElement("button"),del=document.createElement("button");
       card.className="lib-card";t.textContent=d.name||"Sin nombre";
-      m.textContent=[d.obj,(d.min||0)+" min",new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join(" · ");
+      m.textContent=[d.obj,new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join(" · ");
       row.className="row";add.textContent="Añadir a la sesión";add.className="sp";del.textContent="Quitar";
       add.onclick=()=>{
         if(!ready)return;if(S().drills.length>=25)return toast("Máximo 25 ejercicios por sesión");
@@ -1669,7 +1664,7 @@ async function libPdf(list){
   };
   for(const [idx,e] of list.entries()){
     const d=e.drill;fresh();head(d);
-    const meta=[d.obj&&"Objetivo: "+d.obj,(d.min||0)+" min",new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join("   ·   ");
+    const meta=[d.obj&&"Objetivo: "+d.obj,new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join("   ·   ");
     for(const l of pdfWrap(meta,11,CW)){text(M,y-10,l,11,false,.35);y-=15}
     y-=6;
     // dibujo de cada paso (hasta 6): uno grande, o cuadrícula de dos columnas
@@ -1717,18 +1712,17 @@ async function sesPdf(ses){
   const clip=(lines,n)=>{if(lines.length<=n)return lines;const r=lines.slice(0,n);r[n-1]=r[n-1].replace(/\s*\S{0,3}$/,"")+"…";return r};
   // cabecera: título de la sesión y fecha
   const fecha=ses.date?ses.date.split("-").reverse().join("/"):new Date().toLocaleDateString("es");
-  const total=drills.reduce((a,d)=>a+(+d.min||0),0);
   const tl=clip(pdfWrap(ses.name||"Sin nombre",20,PW-2*M-110,true),1)[0];
   text(M,PH-M-18,tl,20,true);
   text(PW-M-100,PH-M-16,"Fecha: "+fecha,12,true);
-  text(M,PH-M-36,drills.length+(drills.length===1?" ejercicio":" ejercicios")+" · "+total+" min en total",10,false,.35);
+  text(M,PH-M-36,drills.length+(drills.length===1?" ejercicio":" ejercicios"),10,false,.35);
   pg.ops+="0.75 g "+M+" "+(PH-M-44)+" "+(PW-2*M)+" 1 re f\n";
   for(const [i,d] of drills.entries()){
     const c=i%3,r=Math.floor(i/3),x=M+c*(cw+G),top=PH-M-HEAD-r*(ch+G),pad=5,iw=cw-2*pad;
     pg.ops+="0.8 G "+x.toFixed(1)+" "+(top-ch).toFixed(1)+" "+cw.toFixed(1)+" "+ch.toFixed(1)+" re S\n";
     let y=top-pad;
     for(const l of clip(pdfWrap((i+1)+". "+(d.name||"Sin nombre"),9,iw,true),2)){text(x+pad,y-8,l,9,true);y-=11}
-    const meta=[d.obj&&"Objetivo: "+d.obj,(d.min||0)+" min"].filter(Boolean).join(" · ");
+    const meta=[d.obj&&"Objetivo: "+d.obj].filter(Boolean).join(" · ");
     for(const l of clip(pdfWrap(meta,7,iw),2)){text(x+pad,y-6,l,7,false,.35);y-=9}
     y-=3;
     // dibujo: un paso, o hasta 4 pasos en cuadrícula de 2 columnas
@@ -2069,6 +2063,7 @@ function setSide(){
     const m=viewMode(d),asp=m==="full"?(d.orient==="v"?.5:2):m==="short"?1.25:1;
     w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
   }
+  else if(document.body.classList.contains("land")&&$("pizarra").hidden)w=Math.max(w,200);
   else if(document.body.classList.contains("land")&&!$("pizarra").hidden){
     const asp=B.mode==="full"?.5:1.5;
     w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
