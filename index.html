@@ -1547,7 +1547,7 @@ function libRender(){
   $("lib-list").replaceChildren(...nodes);
   $("lib-count").textContent=library.length+(library.length===1?" ejercicio":" ejercicios")+(q?" · "+list.length+" encontrados":"");
 }
-function libOpen(){if(!window.claude&&navigator.onLine)gLoad().catch(()=>{});if(window.claude&&!downloads)$("lib-exp").hidden=$("lib-pdf").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
+function libOpen(){if(!window.claude&&navigator.onLine){gLoad().catch(()=>{});if(gConn())driveSync(true)}if(window.claude&&!downloads)$("lib-exp").hidden=$("lib-pdf").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
 function libClose(){$("biblio").hidden=true}
 $("ej-biblio").onclick=libOpen;$("lib-close").onclick=libClose;
 $("lib-q").oninput=libRender;$("lib-group").onchange=libRender;
@@ -1770,18 +1770,20 @@ $("ses-pdf").onclick=async()=>{
 /* ---------- Sincronizar la biblioteca con Google Drive ----------
    Solo en la app instalada. Se guarda en la carpeta oculta de la app en tu Drive (nadie más la ve y no aparece entre tus archivos). */
 const GCLIENT="26981808708-b93ghhrr8du88vqknk7e1ssqfm66tkib.apps.googleusercontent.com",GSCOPE="https://www.googleapis.com/auth/drive.appdata",GFILE="biblioteca-balonmano.json";
-let gToken=null,gExp=0,gBusy=false;
+let gToken=null,gExp=0,gBusy=false,gPend=false;
+const gConn=()=>!!local.get("bm-drive-ultima"); // ya se sincronizó alguna vez: el permiso de Google está concedido
 $("lib-sync-row").hidden=!!window.claude;
 const gValid=()=>!!gToken&&Date.now()<gExp-60000;
 function gLoad(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("offline"))};document.head.append(s)})}
-async function gAuth(){
+async function gAuth(quiet){
   // el permiso de Google debe pedirse justo al pulsar el botón (si no, iOS bloquea la ventana)
   if(!window.google?.accounts?.oauth2)await gLoad();
   return new Promise((ok,no)=>{
     const tc=google.accounts.oauth2.initTokenClient({client_id:GCLIENT,scope:GSCOPE,
       callback:r=>{if(r.error||!r.access_token)return no(new Error(r.error||"auth"));gToken=r.access_token;gExp=Date.now()+(+r.expires_in||3600)*1000;ok()},
       error_callback:e=>no(new Error(e?.type||"popup"))});
-    tc.requestAccessToken({prompt:""});
+    if(quiet)setTimeout(()=>no(new Error("quiet")),9000); // renovación sin ventana: si Google pide interacción, queda pendiente
+    tc.requestAccessToken({prompt:quiet?"none":""});
   });
 }
 async function gfetch(url,opt={}){
@@ -1808,28 +1810,37 @@ function mergeLib(remote,remoteDel){
 function syncUi(txt){
   const t=local.get("bm-drive-ultima");
   $("lib-sync-st").textContent=txt||(t?"Última sincronización: "+new Date(t).toLocaleString("es",{dateStyle:"short",timeStyle:"short"}):"Aún sin sincronizar");
+  if(!txt&&gPend)$("lib-sync-st").textContent+=" · pendiente: pulsa Sincronizar para renovar el permiso de Google";
   $("lib-sync").disabled=gBusy;
 }
+let gAgain=false;
 async function driveSync(silent){
-  if(window.claude||gBusy)return;
-  if(silent&&!gValid())return;   // sin permiso vigente, solo se sincroniza al pulsar el botón
+  if(window.claude)return;
+  if(gBusy){if(silent)gAgain=true;return}
+  if(silent&&!gValid()&&!gConn())return;   // sin haber conectado nunca, solo se sincroniza al pulsar el botón
   if(!navigator.onLine)return silent||toast("Sin conexión: no se puede sincronizar");
   gBusy=true;syncUi("Sincronizando…");
   try{
-    if(!gValid())await gAuth();
+    if(!gValid())await gAuth(silent);
     const id=await gFind();let remote=[],rdel={};
     if(id){const d=await gRead(id);remote=cleanEntries(d?.library);rdel=d?.deleted}
     mergeLib(remote,rdel);libSave();libDelSave();
     await gWrite(id,{app:"pizarra-balonmano",v:1,library,deleted:libDel});
-    local.set("bm-drive-ultima",Date.now());libObjetivos();if(!$("biblio").hidden)libRender();
+    gPend=false;local.set("bm-drive-ultima",Date.now());libObjetivos();if(!$("biblio").hidden)libRender();
     silent||toast("Sincronizado con Google Drive ("+library.length+(library.length===1?" ejercicio)":" ejercicios)"));
   }catch(e){
     if(e.status===401||e.status===403)gToken=null;
+    if(silent)gPend=true;
     silent||toast(e.status===403?"Google no permite el acceso a Drive. Revisa los permisos":e.message==="offline"?"No se pudo cargar Google. Comprueba la conexión y vuelve a pulsar":e.message==="access_denied"||e.message==="popup_closed"?"Sincronización cancelada":e.message==="popup_failed_to_open"?"El navegador bloqueó la ventana de Google. Vuelve a pulsar":"No se pudo sincronizar con Google Drive");
-  }finally{gBusy=false;syncUi()}
+  }finally{gBusy=false;syncUi();if(gAgain){gAgain=false;driveSync(true)}}
 }
 $("lib-sync").onclick=()=>driveSync(false);
+if(!window.claude&&gConn()&&navigator.onLine)gLoad().catch(()=>{}); // listo para sincronizar sin esperas
 syncUi();
+// sincronización automática: al abrir, al volver a la app, al recuperar la conexión y cada 5 minutos
+const autoSync=()=>{if(!window.claude&&gConn()&&document.visibilityState!=="hidden")driveSync(true)};
+document.addEventListener("visibilitychange",autoSync);addEventListener("online",autoSync);
+setInterval(autoSync,300000);setTimeout(autoSync,1500);
 
 /* ---------- Pizarra de tiempo muerto ---------- */
 const PENS=[["#ffffff","Blanco"],["#ffe45c","Amarillo"],["#101010","Negro"],["#ff4d3d","Rojo"]];
