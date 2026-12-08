@@ -1945,7 +1945,7 @@ async function driveSync(silent){
   }catch(e){
     if(e.status===401||e.status===403)gToken=null;
     if(silent)gPend=true;
-    silent||toast(e.status===403?"Google no permite el acceso a Drive. Revisa los permisos":e.message==="offline"?"No se pudo cargar Google. Comprueba la conexión y vuelve a pulsar":e.message==="access_denied"||e.message==="popup_closed"?"Sincronización cancelada":e.message==="popup_failed_to_open"?"El navegador bloqueó la ventana de Google. Vuelve a pulsar":"No se pudo sincronizar con Google Drive");
+    silent||toast(e.status===403?"Google no permite el acceso a Drive. Revisa los permisos":e.message==="offline"?"No se pudo cargar Google. Comprueba la conexión y vuelve a pulsar":e.message==="access_denied"||e.message==="popup_closed"?"Sincronización cancelada":e.message==="popup_failed_to_open"?"El navegador bloqueó la ventana de Google. Vuelve a pulsar":"No se pudo sincronizar con Google Drive"+(e.message&&e.message!=="http"?" ("+e.message+")":e.status?" (error "+e.status+")":""));
   }finally{gBusy=false;syncUi();if(gAgain){gAgain=false;driveSync(true)}}
 }
 $("lib-sync").onclick=()=>driveSync(false);
