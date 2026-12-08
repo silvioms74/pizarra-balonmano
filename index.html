@@ -197,6 +197,12 @@ body.land #b-max{display:block;position:fixed;z-index:9;top:calc(6px + env(safe-
 #textpanel{position:fixed;z-index:20;left:0;top:0;width:min(440px,calc(100% - 16px));background:var(--panel);border:2px solid var(--accent);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #text-input{position:fixed;z-index:19;left:0;top:0;width:auto;transform-origin:50% 50%;font:600 16px/1.2 "Barlow",sans-serif;text-align:center;resize:none;overflow:hidden;white-space:pre;border:2px dashed #ff7a00;border-radius:4px;padding:8px;box-sizing:content-box;background:transparent;outline:none;margin:0;min-height:0;caret-color:#ff7a00}
 #text-input[hidden]{display:none}
+#pdfv{position:fixed;inset:0;z-index:40;background:#2b2f36;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#pdfv header{padding:8px max(12px,env(safe-area-inset-left,0px));background:var(--bg);flex-wrap:nowrap}
+#pdfv h2{margin:0;font:700 17px var(--display);text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:auto}
+#pdf-pages{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px max(8px,env(safe-area-inset-left,0px))}
+#pdf-pages canvas{position:static;width:min(100%,860px);height:auto;aspect-ratio:595/842;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);flex:none;touch-action:auto}
+#pdf-pages p{color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:20;max-width:90%}
 /* Sesión: tamaños unificados y compactos para ver 9 ejercicios sin desplazarse */
 body #entrenos>section.col[aria-label="Sesión"]{gap:5px;padding:8px 10px}
@@ -294,6 +300,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
     <h2>Biblioteca</h2>
     <p class="hint">Guarda en tu biblioteca el ejercicio abierto, o abre la biblioteca para buscar, agrupar, crear PDF, exportar y sincronizar con Google Drive.</p>
     <div class="row"><button id="ej-guardar">Guardar ejercicio</button><button id="ses-guardar">Guardar sesión</button><button id="ej-biblio">Biblioteca</button></div>
+    <div class="row"><button id="ej-ver">Ver ejercicio en PDF</button><button id="ses-ver">Ver sesión en PDF</button></div>
     </div>
     <div class="pc">
     <h2>Copia de seguridad</h2>
@@ -348,8 +355,12 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
   <div class="row"><h2>Biblioteca de ejercicios</h2><button id="lib-close" class="sp">Cerrar</button></div>
   <div class="row"><input id="lib-q" type="search" placeholder="Buscar por nombre, objetivo o explicación" aria-label="Buscar" style="flex:1 1 220px;width:auto"><select id="lib-group" aria-label="Agrupar por" style="width:auto"><option value="obj">Agrupar por objetivo</option><option value="fecha">Agrupar por fecha</option><option value="none">Sin agrupar</option></select></div>
   <div id="lib-list"></div>
-  <div class="row"><button id="lib-pdf">Guardar en PDF</button><button id="lib-exp">Exportar biblioteca</button><button id="lib-imp">Importar biblioteca</button><input id="lib-file" type="file" accept=".json,application/json" hidden><span class="hint" id="lib-count"></span></div>
+  <div class="row"><button id="lib-ver">Ver PDF</button><button id="lib-pdf">Guardar en PDF</button><button id="lib-exp">Exportar biblioteca</button><button id="lib-imp">Importar biblioteca</button><input id="lib-file" type="file" accept=".json,application/json" hidden><span class="hint" id="lib-count"></span></div>
   <div class="row" id="lib-sync-row"><button id="lib-sync">Sincronizar con Google Drive</button><span class="hint" id="lib-sync-st"></span></div>
+</div>
+<div id="pdfv" role="dialog" aria-label="Vista previa del PDF" hidden>
+  <header><h2 id="pdf-title">PDF</h2><button id="pdf-dl">Descargar</button><button id="pdf-close">Cerrar</button></header>
+  <div id="pdf-pages"></div>
 </div>
 <div id="side"></div>
 <button id="b-max" aria-pressed="false">⛶</button>
@@ -1525,6 +1536,7 @@ function sesCard(e){
   card.className="lib-card";t.textContent="Sesión: "+(ses.name||"Sin nombre");
   m.textContent=ses.drills.length+(ses.drills.length===1?" ejercicio":" ejercicios")+" · "+new Date((ses.date||"")+"T12:00").toLocaleDateString("es");
   row.className="row";pdf.textContent="PDF";open.textContent="Abrir";del.textContent="Quitar";
+  const ver=document.createElement("button");ver.textContent="Ver";ver.onclick=()=>pdfView("Sesión: "+(ses.name||""),()=>sesPdf(ses),sesFile(ses));
   pdf.onclick=()=>sesPdfSave(ses,pdf);
   open.onclick=()=>{
     if(!ready)return;const c=cleanSession(clone(ses));c.id=uid();c.drills.forEach(d=>d.id=uid());
@@ -1535,7 +1547,7 @@ function sesCard(e){
     if(!sure){sure=true;del.textContent="¿Seguro?";setTimeout(()=>{sure=false;del.textContent="Quitar"},2500);return}
     library=library.filter(x=>x!==e);libDel[e.id]=Date.now();libDelSave();libSave();libObjetivos();libRender();driveSync(true);
   };
-  row.append(pdf,open,del);card.append(thumbOf(e.drill),t,m,row);return card;
+  row.append(ver,pdf,open,del);card.append(thumbOf(e.drill),t,m,row);return card;
 }
 function libRender(){
   const q=norm($("lib-q").value),mode=$("lib-group").value;
@@ -1565,7 +1577,8 @@ function libRender(){
         if(!sure){sure=true;del.textContent="¿Seguro?";setTimeout(()=>{sure=false;del.textContent="Quitar"},2500);return}
         library=library.filter(x=>x!==e);libDel[e.id]=Date.now();libDelSave();libSave();libObjetivos();libRender();driveSync(true);
       };
-      row.append(add,del);card.append(thumbOf(d),t,m,row);grid.append(card);
+      const ver=document.createElement("button");ver.textContent="Ver";ver.onclick=()=>pdfView(d.name||"Ejercicio",()=>libPdf([e]),drillFile(d));
+      row.append(ver,add,del);card.append(thumbOf(d),t,m,row);grid.append(card);
     }
     nodes.push(grid);
   }
@@ -1625,6 +1638,7 @@ function pdfWrap(text,size,maxW,bold){
   }
   return out;
 }
+let lastPages=null;
 function makePdf(pages){
   const parts=[],offs=[];let pos=0,n=7;
   const lat=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b};
@@ -1647,7 +1661,7 @@ function makePdf(pages){
   const xr=pos;put("xref\n0 "+n+"\n0000000000 65535 f \n");
   for(let i=1;i<n;i++)put(String(offs[i]).padStart(10,"0")+" 00000 n \n");
   put("trailer\n<</Size "+n+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
-  return new Blob(parts,{type:"application/pdf"});
+  lastPages=pages;return new Blob(parts,{type:"application/pdf"});
 }
 const jpegOf=cv=>{const b=atob(cv.toDataURL("image/jpeg",.88).split(",")[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return{bytes:u,w:cv.width,h:cv.height}};
 
@@ -1785,6 +1799,69 @@ async function sesPdf(ses){
   return makePdf([pg]);
 }
 $("ses-pdf").onclick=()=>{if(ready)sesPdfSave(S(),$("ses-pdf"))};
+/* ---------- Visor PDF: dibuja las páginas del propio PDF en pantalla, sin descargar nada ---------- */
+const WINREV=Object.fromEntries(Object.entries(WIN).map(([k,v])=>[v,k]));
+const pdfDecode=t=>t.replace(/\\([()\\])/g,"$1").replace(/[\x80-\x9f]/g,ch=>WINREV[ch.charCodeAt(0)]||"?");
+async function pdfRender(pages,scale=2){
+  const out=[];
+  for(const pg of pages){
+    const cv=document.createElement("canvas");cv.width=595*scale;cv.height=842*scale;cv.setAttribute("role","img");
+    const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height);
+    c.setTransform(scale,0,0,-scale,0,842*scale);
+    const ims=await Promise.all(pg.imgs.map(im=>createImageBitmap(new Blob([im.bytes],{type:"image/jpeg"}))));
+    let fill="#000",stroke="#000",lw=1,font=1,size=10,tx=0,ty=0,rect=null,args=[];
+    const gray=v=>{const g=Math.round(255*v);return`rgb(${g},${g},${g})`};
+    const toks=pg.ops.match(/\((?:\\.|[^\\()])*\)|\/[^\s]+|[^\s()]+/g)||[];
+    for(const tk of toks){
+      if(!/^([a-zA-Z*]+)$/.test(tk)){args.push(tk);continue}
+      const a=args;args=[];const n=i=>parseFloat(a[i]);
+      switch(tk){
+        case"g":fill=gray(n(0));break;
+        case"G":stroke=gray(n(0));break;
+        case"rg":fill=`rgb(${Math.round(n(0)*255)},${Math.round(n(1)*255)},${Math.round(n(2)*255)})`;break;
+        case"w":lw=n(0);break;
+        case"re":rect=[n(0),n(1),n(2),n(3)];break;
+        case"f":if(rect){c.fillStyle=fill;c.fillRect(...rect);rect=null}break;
+        case"S":if(rect){c.strokeStyle=stroke;c.lineWidth=lw;c.strokeRect(...rect);rect=null}else{c.strokeStyle=stroke;c.lineWidth=lw;c.stroke()}break;
+        case"m":c.beginPath();c.moveTo(n(0),n(1));break;
+        case"l":c.lineTo(n(0),n(1));break;
+        case"q":c.save();break;
+        case"Q":c.restore();break;
+        case"cm":c.transform(n(0),n(1),n(2),n(3),n(4),n(5));break;
+        case"Do":{const im=ims[+String(a[0]).replace("/Im","")];if(im)c.save();c.translate(0,1);c.scale(1,-1);c.drawImage(im,0,0,1,1);c.restore();break}
+        case"Tf":font=+String(a[0]).replace("/F","")||1;size=n(1);break;
+        case"Td":tx=n(0);ty=n(1);break;
+        case"Tj":{
+          c.save();c.translate(tx,ty);c.scale(1,-1);c.fillStyle=fill;c.textBaseline="alphabetic";
+          c.font=(font===3||font===4?"italic ":"")+(font===2||font===4?"bold ":"")+size+"px Arial,Helvetica,sans-serif";
+          c.fillText(pdfDecode(String(a[0]).slice(1,-1)),0,0);c.restore();break}
+      }
+    }
+    out.push(cv);
+  }
+  return out;
+}
+let pdfCur=null;
+async function pdfView(title,build,filename){
+  const box=$("pdf-pages");$("pdf-title").textContent=title||"PDF";
+  box.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Preparando vista previa…"}));
+  $("pdfv").hidden=false;$("pdf-dl").disabled=true;pdfCur=null;
+  try{
+    const blob=await build();pdfCur={blob,filename};
+    const cvs=await pdfRender(lastPages);box.replaceChildren(...cvs);box.scrollTop=0;$("pdf-dl").disabled=false;
+  }catch(e){console.error(e);box.replaceChildren(Object.assign(document.createElement("p"),{textContent:"No se pudo crear la vista previa"}))}
+}
+$("pdf-close").onclick=()=>{$("pdfv").hidden=true;$("pdf-pages").replaceChildren();pdfCur=null};
+$("pdf-dl").onclick=()=>{if(pdfCur)offer(pdfCur.blob,pdfCur.filename,"PDF guardado")};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pdfv").hidden)$("pdf-close").click()});
+const sesFile=ses=>"sesion-"+(ses.name||"balonmano").replace(/[^\w\-áéíóúüñÁÉÍÓÚÜÑ ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+"-"+(ses.date||today())+".pdf";
+const drillFile=d=>"ejercicio-"+(d.name||"ejercicio").replace(/[^\w\-áéíóúüñÁÉÍÓÚÜÑ ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+".pdf";
+$("ses-ver").onclick=()=>{if(!ready)return;const ses=S();pdfView("Sesión: "+(ses.name||""),()=>sesPdf(ses),sesFile(ses))};
+$("ej-ver").onclick=()=>{if(!ready)return;const d=clone(D());pdfView(d.name||"Ejercicio",()=>libPdf([{drill:d,savedAt:Date.now()}]),drillFile(d))};
+$("lib-ver").onclick=()=>{
+  const only=libShown.filter(e=>!e.ses);if(!only.length)return toast("No hay ejercicios que mostrar");
+  pdfView("Biblioteca ("+only.length+")",()=>libPdf(only),"biblioteca-balonmano-"+today()+".pdf");
+};
 async function sesPdfSave(ses,b){
   const t=b.textContent;
   b.disabled=true;b.textContent="Preparando PDF…";
