@@ -293,7 +293,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
     <div class="pc">
     <h2>Biblioteca</h2>
     <p class="hint">Guarda en tu biblioteca el ejercicio abierto, o abre la biblioteca para buscar, agrupar, crear PDF, exportar y sincronizar con Google Drive.</p>
-    <div class="row"><button id="ej-guardar">Guardar en biblioteca</button><button id="ej-biblio">Biblioteca</button></div>
+    <div class="row"><button id="ej-guardar">Guardar ejercicio</button><button id="ses-guardar">Guardar sesión</button><button id="ej-biblio">Biblioteca</button></div>
     </div>
     <div class="pc">
     <h2>Copia de seguridad</h2>
@@ -1492,7 +1492,7 @@ const libSave=()=>local.set(LIB_KEY,library);
 let libDel=(()=>{const d=local.get("bm-biblioteca-borrados");return d&&typeof d==="object"&&!Array.isArray(d)?d:{}})();
 const libDelSave=()=>local.set("bm-biblioteca-borrados",libDel);
 const norm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
-function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
+function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.filter(e=>!e.ses).map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
 libObjetivos();
 function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
   const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
@@ -1501,6 +1501,13 @@ function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
 }
+$("ses-guardar").onclick=()=>{
+  if(!ready)return;
+  const ses=clone(S()),i=library.findIndex(e=>e.src===ses.id),entry={id:i>=0?library[i].id:uid(),src:ses.id,savedAt:Date.now(),drill:ses.drills[0],ses};
+  if(i>=0)library[i]=entry;else{if(library.length>=300)return toast("La biblioteca está llena (300 elementos)");library.unshift(entry)}
+  if(!libSave()){if(i<0)library.shift();return toast("No hay espacio para guardar más. Exporta la biblioteca y borra elementos")}
+  libObjetivos();toast(i>=0?"Sesión actualizada en la biblioteca":"Sesión guardada en la biblioteca");driveSync(true);
+};
 $("ej-guardar").onclick=()=>{
   if(!ready)return;
   const d=clone(D()),i=library.findIndex(e=>e.src===d.id),entry={id:i>=0?library[i].id:uid(),src:d.id,savedAt:Date.now(),drill:d};
@@ -1509,17 +1516,34 @@ $("ej-guardar").onclick=()=>{
   libObjetivos();toast(i>=0?"Actualizado en la biblioteca":"Guardado en la biblioteca ("+library.length+")");driveSync(true);
 };
 const groupOf={
-  obj:e=>(e.drill.obj||"").trim()||"Sin objetivo",
+  obj:e=>e.ses?"Sesiones":(e.drill.obj||"").trim()||"Sin objetivo",
   fecha:e=>new Date(e.savedAt).toLocaleDateString("es",{month:"long",year:"numeric"}),
   none:()=>""
 };
+function sesCard(e){
+  const ses=e.ses,card=document.createElement("div"),t=document.createElement("strong"),m=document.createElement("small"),row=document.createElement("div"),pdf=document.createElement("button"),open=document.createElement("button"),del=document.createElement("button");
+  card.className="lib-card";t.textContent="Sesión: "+(ses.name||"Sin nombre");
+  m.textContent=ses.drills.length+(ses.drills.length===1?" ejercicio":" ejercicios")+" · "+new Date((ses.date||"")+"T12:00").toLocaleDateString("es");
+  row.className="row";pdf.textContent="PDF";open.textContent="Abrir";del.textContent="Quitar";
+  pdf.onclick=()=>sesPdfSave(ses,pdf);
+  open.onclick=()=>{
+    if(!ready)return;const c=cleanSession(clone(ses));c.id=uid();c.drills.forEach(d=>d.id=uid());
+    sessions.unshift(c);libClose();go(0,0);save();toast("Sesión abierta como copia nueva");
+  };
+  let sure=false;
+  del.onclick=()=>{
+    if(!sure){sure=true;del.textContent="¿Seguro?";setTimeout(()=>{sure=false;del.textContent="Quitar"},2500);return}
+    library=library.filter(x=>x!==e);libDel[e.id]=Date.now();libDelSave();libSave();libObjetivos();libRender();driveSync(true);
+  };
+  row.append(pdf,open,del);card.append(thumbOf(e.drill),t,m,row);return card;
+}
 function libRender(){
   const q=norm($("lib-q").value),mode=$("lib-group").value;
-  const list=library.filter(e=>!q||norm([e.drill.name,e.drill.obj,e.drill.notes].join(" ")).includes(q));
+  const list=library.filter(e=>!q||norm([e.ses?e.ses.name:e.drill.name,e.drill.obj,e.drill.notes,e.ses?"sesion sesión":""].join(" ")).includes(q));
   const groups=new Map();
   for(const e of list){const g=groupOf[mode](e),key=mode==="obj"?norm(g):g;if(!groups.has(key))groups.set(key,{name:g,items:[]});groups.get(key).items.push(e)}
   let arr=[...groups.values()];
-  if(mode==="obj")arr.sort((a,b)=>(a.name==="Sin objetivo")-(b.name==="Sin objetivo")||a.name.localeCompare(b.name,"es"));
+  if(mode==="obj")arr.sort((a,b)=>(a.name==="Sin objetivo")-(b.name==="Sin objetivo")||(b.name==="Sesiones")-(a.name==="Sesiones")||a.name.localeCompare(b.name,"es"));
   libShown=arr.flatMap(g=>g.items);
   const nodes=[];
   if(!list.length){const p=document.createElement("p");p.id="lib-empty";p.textContent=library.length?"Ningún ejercicio coincide con la búsqueda.":"Aún no hay ejercicios. Abre un ejercicio y pulsa «Guardar en biblioteca».";nodes.push(p)}
@@ -1527,6 +1551,7 @@ function libRender(){
     if(g.name){const h=document.createElement("h3"),n=document.createElement("small");h.append(g.name+" ");n.textContent="("+g.items.length+")";h.append(n);nodes.push(h)}
     const grid=document.createElement("div");grid.className="lib-grid";
     for(const e of g.items){
+      if(e.ses){grid.append(sesCard(e));continue}
       const d=e.drill,card=document.createElement("div"),t=document.createElement("strong"),m=document.createElement("small"),row=document.createElement("div"),add=document.createElement("button"),del=document.createElement("button");
       card.className="lib-card";t.textContent=d.name||"Sin nombre";
       m.textContent=[d.obj,new Date(e.savedAt).toLocaleDateString("es")].filter(Boolean).join(" · ");
@@ -1545,7 +1570,8 @@ function libRender(){
     nodes.push(grid);
   }
   $("lib-list").replaceChildren(...nodes);
-  $("lib-count").textContent=library.length+(library.length===1?" ejercicio":" ejercicios")+(q?" · "+list.length+" encontrados":"");
+  const nS=library.filter(e=>e.ses).length,nE=library.length-nS;
+  $("lib-count").textContent=nE+(nE===1?" ejercicio":" ejercicios")+(nS?" · "+nS+(nS===1?" sesión":" sesiones"):"")+(q?" · "+list.length+" encontrados":"");
 }
 function libOpen(){if(!window.claude&&navigator.onLine){gLoad().catch(()=>{});if(gConn())driveSync(true)}if(window.claude&&!downloads)$("lib-exp").hidden=$("lib-pdf").hidden=true;$("biblio").hidden=false;libRender();$("lib-q").focus({preventScroll:true})}
 function libClose(){$("biblio").hidden=true}
@@ -1557,7 +1583,9 @@ $("lib-exp").onclick=()=>{
   offer(new Blob([JSON.stringify({app:"pizarra-balonmano",v:1,library})],{type:"application/json"}),"biblioteca-balonmano-"+today()+".json","Biblioteca guardada");
 };
 // entradas de la biblioteca: solo se admite lo que la app sabe dibujar
-const cleanEntries=arr=>(Array.isArray(arr)?arr:[]).slice(0,300).map(x=>{const d=cleanSession({drills:[x?.drill]})?.drills[0];return d?{id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:uid(),src:d.id,savedAt:Number.isFinite(x.savedAt)?x.savedAt:Date.now(),drill:d}:null}).filter(Boolean);
+const cleanEntries=arr=>(Array.isArray(arr)?arr:[]).slice(0,300).map(x=>{
+  const ses=x?.ses?cleanSession(x.ses):null,d=ses?ses.drills[0]:cleanSession({drills:[x?.drill]})?.drills[0];
+  return d?{id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:uid(),src:ses?ses.id:d.id,savedAt:Number.isFinite(x.savedAt)?x.savedAt:Date.now(),drill:d,...(ses?{ses}:{})}:null}).filter(Boolean);
 $("lib-imp").onclick=()=>$("lib-file").click();
 $("lib-file").onchange=async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
@@ -1568,7 +1596,7 @@ $("lib-file").onchange=async e=>{
   let n=0;
   for(const x of list){
     const old=library.find(o=>o.id===x.id);
-    if(old){if(JSON.stringify(old.drill)===JSON.stringify(x.drill))continue;x.id=uid()}
+    if(old){if(JSON.stringify(old.ses||old.drill)===JSON.stringify(x.ses||x.drill))continue;x.id=uid()}
     if(library.length>=300)break;library.push(x);delete libDel[x.id];n++;
   }
   if(!n)return toast("Esos ejercicios ya estaban");
@@ -1709,7 +1737,7 @@ $("lib-pdf").onclick=async()=>{
   if(!library.length)return toast("La biblioteca está vacía");
   if(!libShown.length)return toast("No hay ejercicios que coincidan con la búsqueda");
   const b=$("lib-pdf");b.disabled=true;const t=b.textContent;b.textContent="Preparando PDF…";
-  try{const blob=await libPdf(libShown);await offer(blob,"biblioteca-balonmano-"+today()+".pdf","PDF guardado")}
+  try{const only=libShown.filter(e=>!e.ses);if(!only.length){toast("Las sesiones se guardan en PDF con el botón PDF de cada una");return}const blob=await libPdf(only);await offer(blob,"biblioteca-balonmano-"+today()+".pdf","PDF guardado")}
   catch(e){console.error(e);toast("No se pudo crear el PDF")}
   finally{b.disabled=false;b.textContent=t}
 };
@@ -1756,8 +1784,9 @@ async function sesPdf(ses){
   pg.ops+="BT /F1 8 Tf 0.5 g "+M+" 14 Td ("+pdfEsc("Pizarra de Balonmano")+") Tj ET\n";
   return makePdf([pg]);
 }
-$("ses-pdf").onclick=async()=>{
-  if(!ready)return;const ses=S(),b=$("ses-pdf"),t=b.textContent;
+$("ses-pdf").onclick=()=>{if(ready)sesPdfSave(S(),$("ses-pdf"))};
+async function sesPdfSave(ses,b){
+  const t=b.textContent;
   b.disabled=true;b.textContent="Preparando PDF…";
   try{
     if(ses.drills.length>9)toast("El PDF incluye solo los 9 primeros ejercicios");
