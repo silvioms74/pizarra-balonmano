@@ -77,7 +77,7 @@ svg.ic{width:30px;height:16px;vertical-align:middle;fill:none;stroke:currentColo
 #entrenos>section:nth-child(4){background:var(--tint3);border:1px solid var(--tint3-line);border-radius:12px;padding:12px;align-self:start}
 .pc{display:contents}
 #secbar{display:none}
-#editor-stage{height:calc(100vh - 240px);min-height:420px}
+#editor-stage{height:calc(100vh - 218px);min-height:420px}
 h2{font:700 17px var(--display);margin:4px 0 0;text-transform:uppercase;letter-spacing:.05em}
 #lista{display:flex;flex-direction:column;gap:2px;list-style:none;margin:0;padding:0}
 #lista button{width:100%;display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;font-size:11px;line-height:1.15;min-height:24px;height:24px;padding:2px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -93,9 +93,27 @@ body:not(.land) #entrenos>section[aria-label^="Copia"] h2{grid-column:1/-1;margi
 body:not(.land) #entrenos>section[aria-label^="Copia"] .pc:nth-child(2) h2,body:not(.land) #entrenos>section[aria-label^="Copia"] .hint{display:none}
 body:not(.land) #entrenos>section[aria-label^="Copia"] button{min-height:34px;padding:4px 6px;font-size:12.5px;width:100%}
 body:not(.land) #entrenos>section[aria-label^="Copia"] #estado{grid-column:1/-1;margin:0;font-size:12px}
+body:not(.land) #tools{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);grid-auto-rows:54px;gap:4px}
+body:not(.land) #tools .tool{font-size:12px;padding:3px 2px}
+body:not(.land) #entrenos{grid-template-columns:clamp(236px,25vw,330px) minmax(0,1fr) 216px;grid-template-rows:auto auto 1fr auto auto;align-items:start}
+body:not(.land) #entrenos>section[aria-label="Dibujo"]{display:contents}
+body:not(.land) #toolbar{grid-column:1/-1;grid-row:1}
+body:not(.land) #entrenos>section[aria-label^="Ficha"]{grid-column:1;grid-row:2/span 3}
+body:not(.land) #editor-stage{grid-column:2;grid-row:2/span 2;width:100%}
+body:not(.land) #steps-row{grid-column:2;grid-row:4}
+body:not(.land) #entrenos .hint#hint{display:none}
+body:not(.land) #holder{grid-column:2;grid-row:5}
+body:not(.land) #entrenos>section[aria-label="Sesión"]{grid-column:3;grid-row:2}
+body:not(.land) #entrenos>section[aria-label^="Copia"]{grid-column:3;grid-row:4;display:flex;flex-direction:row;gap:4px;padding:4px;align-self:stretch}
+body:not(.land) #entrenos>section[aria-label^="Copia"] .pc{display:contents}
+body:not(.land) #entrenos>section[aria-label^="Copia"] .row{display:contents}
+body:not(.land) #entrenos>section[aria-label^="Copia"] h2,body:not(.land) #entrenos>section[aria-label^="Copia"] .hint,body:not(.land) #entrenos>section[aria-label^="Copia"] #estado{display:none}
+body:not(.land) #entrenos>section[aria-label^="Copia"] button{flex:1 1 0;min-width:0;min-height:32px;height:32px;padding:2px 3px;font-size:11px;line-height:1.05;width:auto}
 body:not(.land) #entrenos>section[aria-label^="Ficha"]{padding:10px 12px}
 body:not(.land) #entrenos>section[aria-label^="Ficha"] input{padding:5px 8px;min-height:0}
-body:not(.land) #entrenos>section[aria-label^="Ficha"] #ej-notas{min-height:70px;height:90px}
+body:not(.land) #entrenos>section[aria-label^="Ficha"]{align-self:stretch;min-height:0}
+body:not(.land) #entrenos>section[aria-label^="Ficha"] .field{flex:1;min-height:0;display:flex;flex-direction:column}
+body:not(.land) #entrenos>section[aria-label^="Ficha"] #ej-notas{flex:1;min-height:90px;height:auto;max-height:none}
 }
 @media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section{grid-column:auto!important;grid-row:auto!important}#entrenos>section[aria-label^="Copia"]{order:3}#entrenos>section[aria-label="Sesión"]{order:2}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="mid"]{height:auto;min-height:0;aspect-ratio:20.3/18.55}#editor-stage[data-view="full"]{height:82vh}}
 
@@ -430,7 +448,9 @@ function drawCourt(c,v){
   c.strokeStyle=ink;c.lineWidth=.1;c.beginPath();
   if((v.mode==="short"||v.mode==="mid")&&!v.wide){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
   else c.rect(0,0,20,L);
-  c.stroke();c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
+  c.stroke();
+  if(v.mode==="mid"&&!v.wide){c.beginPath();c.moveTo(0,L);c.lineTo(20,L);c.strokeStyle="#222";c.lineWidth=.16;c.stroke();c.strokeStyle=ink} // línea de medio campo
+  c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
   for(const y of [15.5,24.5])if(y<L&&v.mode==="full"){c.moveTo(-.15,y);c.lineTo(.6,y)}
   c.stroke();
   for(const y of v.mode==="full"?[0,40]:[0]){
