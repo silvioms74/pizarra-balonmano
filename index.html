@@ -97,7 +97,7 @@ body:not(.land) #entrenos>section[aria-label^="Ficha"]{padding:10px 12px}
 body:not(.land) #entrenos>section[aria-label^="Ficha"] input{padding:5px 8px;min-height:0}
 body:not(.land) #entrenos>section[aria-label^="Ficha"] #ej-notas{min-height:70px;height:90px}
 }
-@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section{grid-column:auto!important;grid-row:auto!important}#entrenos>section[aria-label^="Copia"]{order:3}#entrenos>section[aria-label="Sesión"]{order:2}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="full"]{height:82vh}}
+@media (max-width:1000px){#entrenos{grid-template-columns:minmax(0,1fr)}#entrenos>section{grid-column:auto!important;grid-row:auto!important}#entrenos>section[aria-label^="Copia"]{order:3}#entrenos>section[aria-label="Sesión"]{order:2}#entrenos>section[aria-label="Dibujo"]{order:-1}#entrenos>section[aria-label^="Ficha"]{order:1}#entrenos>section[aria-label="Sesión"]{order:2}#editor-stage[data-view="half"]{height:auto;min-height:0;aspect-ratio:20.6/20.8}#editor-stage[data-view="fullh"]{height:auto;min-height:0;aspect-ratio:40.8/20.6}#editor-stage[data-view="short"]{height:auto;min-height:0;aspect-ratio:20.3/16.55}#editor-stage[data-view="mid"]{height:auto;min-height:0;aspect-ratio:20.3/18.55}#editor-stage[data-view="full"]{height:82vh}}
 
 #pizarra{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #board-stage{flex:1;margin-inline:-12px}
@@ -387,9 +387,9 @@ const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 /* ---------- Pista (coordenadas en metros: x 0..20, y 0..40, portería arriba en y=0) ---------- */
 // opts.orient: "h" o "v" fuerzan la pista entera horizontal o vertical; opts.flip pone la portería de la media pista abajo
 function makeView(w,h,mode,need=13.6,opts={}){
-  const short=mode==="short", rot=mode==="full"&&(opts.orient==="h"||(opts.orient!=="v"&&w>h)), flip=!!opts.flip&&mode!=="full"&&!rot;
-  let len=mode==="full"?40:short?16:20;
-  const wide=short&&w>h; // media pista de tiempo muerto en apaisado
+  const mid=mode==="mid",short=mode==="short"||mid, rot=mode==="full"&&(opts.orient==="h"||(opts.orient!=="v"&&w>h)), flip=!!opts.flip&&mode!=="full"&&!rot;
+  let len=mode==="full"?40:mid?18:short?16:20;
+  const wide=short&&!mid&&w>h; // media pista de tiempo muerto en apaisado
   const bw=wide?20.12:short?20.3:20+.6, bh=len+(mode==="full"?.8:short?.55:.8);
   const vw=rot?bh:bw, vh=rot?bw:bh, s=wide?Math.min(w/bw,h/(Math.min(need,16)+.5)):Math.min(w/vw,h/vh);
   // apaisado: campo cerrado y casi pegado a los bordes; se acorta por abajo lo que no quepa (nunca las fichas)
@@ -405,8 +405,8 @@ function makeView(w,h,mode,need=13.6,opts={}){
 function viewMode(d){
   if(d.view==="full")return "full";
   if(d.view==="blank")return "half"; // media pista libre: sin líneas ni porterías
-  const low=d.frames.some(f=>f.items.some(i=>i.y>15.7)||f.lines.some(l=>l.pts.some(p=>p[1]>16)));
-  return low?"half":"short";
+  const low=d.frames.some(f=>f.items.some(i=>i.y>17.7)||f.lines.some(l=>l.pts.some(p=>p[1]>18)));
+  return low?"half":"mid";
 }
 function needOf(f){return Math.max(13.6,...f.items.map(i=>i.y+.58),...f.lines.flatMap(l=>l.pts.map(p=>p[1])))}
 function drawCourt(c,v){
@@ -428,10 +428,10 @@ function drawCourt(c,v){
     c.restore();
   }
   c.strokeStyle=ink;c.lineWidth=.1;c.beginPath();
-  if(v.mode==="short"&&!v.wide){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
+  if((v.mode==="short"||v.mode==="mid")&&!v.wide){c.moveTo(0,L);c.lineTo(0,0);c.lineTo(20,0);c.lineTo(20,L)} // abierta por abajo
   else c.rect(0,0,20,L);
   c.stroke();c.beginPath();if(L>=20){c.moveTo(0,20);c.lineTo(20,20)}
-  for(const y of [15.5,24.5])if(y<L){c.moveTo(-.15,y);c.lineTo(.6,y)}
+  for(const y of [15.5,24.5])if(y<L&&v.mode==="full"){c.moveTo(-.15,y);c.lineTo(.6,y)}
   c.stroke();
   for(const y of v.mode==="full"?[0,40]:[0]){
     c.beginPath();c.moveTo(8.5,y);c.lineTo(11.5,y);c.lineWidth=.42;
@@ -823,7 +823,7 @@ function settle(items,moved,gap){
     if(who&&(moved===b||moved===who))carry(b,who,gap);
   }
 }
-const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-.2,Math.min(v.len+(v.mode==="full"?.2:v.mode==="short"?(v.crop?-.6:-.3):.5),y)))];
+const clampPt=(v,[x,y])=>[r2(Math.max(-.7,Math.min(20.7,x))),r2(Math.max(-.2,Math.min(v.len+(v.mode==="full"?.2:v.mode==="short"||v.mode==="mid"?(v.crop?-.6:-.3):.5),y)))];
 let penSeen=local.get("bm-pencil")===true;
 function pointer(cv,handlers){
   let id=null,type="";
@@ -1445,7 +1445,7 @@ if(window.claude)claude.use("downloads").then(d=>{downloads=d;$("png").hidden=$(
 $("png").onclick=()=>{
   if(!ready)return;
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
-  const d=D(),W=1200,mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6)),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const d=D(),W=1200,mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:mode==="mid"?18.55:20.8)/(mode==="short"||mode==="mid"?20.3:20.6)),cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#5c97cf";c.fillRect(0,0,W,H);
   const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=whiteCourt;v.blank=d.view==="blank";drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
@@ -1514,7 +1514,7 @@ const norm=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(
 function libObjetivos(){$("obj-list").replaceChildren(...[...new Set(library.filter(e=>!e.ses).map(e=>(e.drill.obj||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(o=>{const x=document.createElement("option");x.value=o;return x}))}
 libObjetivos();
 function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
-  const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:20.8)/(mode==="short"?20.3:20.6));
+  const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:mode==="mid"?18.55:20.8)/(mode==="short"||mode==="mid"?20.3:20.6));
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
   const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;v.blank=d.view==="blank";drawCourt(c,v);
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
@@ -2219,7 +2219,7 @@ function setSide(){
   if(document.body.classList.contains("land")&&$("pizarra").hidden&&(document.body.dataset.sec||"pista")==="pista"){
     let d;try{d=D()}catch(e){d=null}
     if(!d){b.setProperty("--sidew","116px");b.setProperty("--cols",2);return}
-    const m=viewMode(d),asp=m==="full"?(d.orient==="v"?.5:2):m==="short"?1.25:1;
+    const m=viewMode(d),asp=m==="full"?(d.orient==="v"?.5:2):m==="short"?1.25:m==="mid"?1.1:1;
     w=Math.round(Math.max(w,Math.min(300,innerWidth-innerHeight*asp-16)));
   }
   else if(document.body.classList.contains("land")&&$("pizarra").hidden)w=Math.max(w,200);
