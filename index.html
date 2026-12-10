@@ -93,8 +93,8 @@ body:not(.land) #entrenos>section[aria-label^="Copia"] h2{grid-column:1/-1;margi
 body:not(.land) #entrenos>section[aria-label^="Copia"] .pc:nth-child(2) h2,body:not(.land) #entrenos>section[aria-label^="Copia"] .hint{display:none}
 body:not(.land) #entrenos>section[aria-label^="Copia"] button{min-height:34px;padding:4px 6px;font-size:12.5px;width:100%}
 body:not(.land) #entrenos>section[aria-label^="Copia"] #estado{grid-column:1/-1;margin:0;font-size:12px}
-body:not(.land) #tools{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);grid-auto-rows:54px;gap:4px}
-body:not(.land) #tools .tool{font-size:12px;padding:3px 2px}
+body:not(.land) #toolbar #tools{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);grid-auto-rows:54px;gap:4px}
+body:not(.land) #toolbar #tools .tool{font-size:12px;padding:3px 2px;overflow:hidden}
 body:not(.land) #entrenos{grid-template-columns:clamp(236px,25vw,330px) minmax(0,1fr) 216px;grid-template-rows:auto auto 1fr auto auto;align-items:start}
 body:not(.land) #entrenos>section[aria-label="Dibujo"]{display:contents}
 body:not(.land) #toolbar{grid-column:1/-1;grid-row:1}
@@ -574,6 +574,9 @@ const SIZE_KEYS=Object.keys(MAT_SIZE);
 const DIM={cone:[.9,1.2],disc:[.85,.85],pole:[.7,1.7],goal:[1.7,1.1],hoop:[1.25,1.25],hurdle:[1.6,.8],ladder:[.9,2.7],bench:[2.4,.7],mat:[1.9,1.3],dummy:[.85,1.7],mball:[.8,.8],bbasket:[1.3,1.3]};
 const CONE_COLOR={naranja:["Naranja","#ff6a1f"],amarillo:["Amarillo","#ffe11a"],rojo:["Rojo","#c92a2a"],azul:["Azul","#10338f"],verde:["Verde","#12854a"],blanco:["Blanco","#fff"]};
 const ROTATES=["goal","hurdle","ladder","bench","mat"];
+// figuras de jugador (camiseta y cabeza): misma ficha de siempre con fig:true; tamaño y giro propios
+const FIG={fatt:"att",fdef:"def",fap1:"ap1",fap2:"ap2",fgk:"gk"};
+const isFig=it=>it.fig===true&&PLAYERS.includes(it.k);
 const sizeOf=it=>(MAT_SIZE[it.size]||MAT_SIZE.m)[1];
 const isMaterial=k=>MATERIAL.some(m=>m[0]===k);
 // Cuadros de texto: [nombre, color de la letra]
@@ -764,18 +767,31 @@ if(saved&&typeof saved==="object"){
 const radius=v=>v.plain?Math.max(7,v.s*(v.mode==="full"?.74:.6)):Math.max(8,v.s*(v.mode==="full"?.7:.6));
 // el material no cambia con el tamaño de las fichas
 const matRadius=v=>v.plain?Math.max(5,v.s*(v.mode==="full"?.55:.45)):radius(v);
+// figura de jugador: camiseta de color del equipo, cabeza y contorno; mira hacia arriba con rot=0
+function drawFig(c,v,it,U){
+  const fill=it.k==="gk"?"#151515":TEAM[teams[it.k]][1],ink=it.k==="gk"?"#fff":TEAM[teams[it.k]][2];
+  c.save();c.rotate((it.rot||0)*Math.PI/180);c.translate(0,-.08*U);c.scale(U,U);
+  const body=[[-.4,-.28],[-.95,-.02],[-1.08,.42],[-.7,.58],[-.6,.3],[-.58,1],[.58,1],[.6,.3],[.7,.58],[1.08,.42],[.95,-.02],[.4,-.28]];
+  c.beginPath();body.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.quadraticCurveTo(0,-.05,-.4,-.28);c.closePath();
+  c.lineJoin="round";c.lineWidth=v.white?.1:.2;c.strokeStyle=v.white?"#333":"#fff";c.stroke();c.fillStyle=fill;c.fill();
+  c.beginPath();c.arc(0,-.72,.44,0,7);c.stroke();c.fillStyle="#deb887";c.fill();
+  const t=v.plain?"":it.label||"";if(t){c.fillStyle=ink;c.font=`700 .5px "Barlow Condensed",sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText(t,0,.5)}
+  c.restore();
+}
 function drawItem(c,v,it,selected){
   if(it.k==="text")return drawText(c,v,it,selected);
   const [x,y]=v.to([it.x,it.y]),R=radius(v);
   const lw=v.plain?Math.max(2,R*.14):Math.max(1,R*.07);
   c.save();c.translate(x,y);c.lineWidth=lw;
-  if(selected&&!isMaterial(it.k)){c.beginPath();c.arc(0,0,R+5,0,7);c.strokeStyle=v.white?"#ff7a00":"#ffe45c";c.lineWidth=3;c.stroke();c.lineWidth=lw}
+  if(selected&&!isMaterial(it.k)){c.beginPath();c.arc(0,0,(isFig(it)?R*1.3*sizeOf(it):R)+5,0,7);c.strokeStyle=v.white?"#ff7a00":"#ffe45c";c.lineWidth=3;c.stroke();c.lineWidth=lw}
   if(it.k==="ball"){
     drawBall(c,R*(v.plain?.22:.5),.5);
   }else if(isMaterial(it.k)){
     c.rotate((it.rot||0)*Math.PI/180);const U=matRadius(v)*1.15*sizeOf(it);
     if(selected){const [hw,hh]=DIM[it.k];c.strokeStyle=v.white?"#ff7a00":"#ffe45c";c.lineWidth=2;c.setLineDash([6,4]);c.strokeRect(-hw*U-4,-hh*U-4,2*hw*U+8,2*hh*U+8);c.setLineDash([])}
     drawMaterial(c,v,it,U);
+  }else if(isFig(it)){
+    drawFig(c,v,it,R*1.25*sizeOf(it));
   }else{
     c.beginPath();c.arc(0,0,R,0,7);
     const [,fill,ink]=it.k==="gk"?["","#151515","#fff"]:TEAM[teams[it.k]];
@@ -794,7 +810,8 @@ function hitItem(v,items,px,py){
   let best,min=Math.max(18,radius(v)+6);
   for(const i of items){
     const q=v.to([i.x,i.y]);let d=dist(q,[px,py]);
-    if(i.k==="text"){const b=textBox(v,i);d=Math.abs(px-q[0])<=b.w/2+4&&Math.abs(py-q[1])<=b.h/2+4?Math.min(d,14):Infinity}
+    if(isFig(i)){const r=radius(v)*1.3*sizeOf(i)+4;d=d<=r?Math.min(d,14):Infinity}
+    else if(i.k==="text"){const b=textBox(v,i);d=Math.abs(px-q[0])<=b.w/2+4&&Math.abs(py-q[1])<=b.h/2+4?Math.min(d,14):Infinity}
     else if(isMaterial(i.k)){
       const U=matRadius(v)*1.15*sizeOf(i),[hw,hh]=DIM[i.k],t=(i.rot||0)*Math.PI/180,dx=px-q[0],dy=py-q[1];
       const lx=dx*Math.cos(t)+dy*Math.sin(t),ly=-dx*Math.sin(t)+dy*Math.cos(t);
@@ -927,6 +944,11 @@ async function load(){
 const icon=d=>`<svg class="ic" viewBox="0 0 30 16" aria-hidden="true">${d}</svg>`;
 const TOOLS=[
  ["move","Mover",icon('<path d="M10 2l10 7-5 1 3 5-3 1-3-5-2 3z"/>')],
+ ["fatt","Fig. ataque",icon('<circle cx="15" cy="3.6" r="2.6" fill="#deb887"/><path d="M10 14V8l3-2h4l3 2v6z" fill="#c92a2a"/>')],
+ ["fdef","Fig. defensa",icon('<circle cx="15" cy="3.6" r="2.6" fill="#deb887"/><path d="M10 14V8l3-2h4l3 2v6z" fill="#10338f"/>')],
+ ["fap1","Fig. apoyo 1",icon('<circle cx="15" cy="3.6" r="2.6" fill="#deb887"/><path d="M10 14V8l3-2h4l3 2v6z" fill="#e0b81a"/>')],
+ ["fap2","Fig. apoyo 2",icon('<circle cx="15" cy="3.6" r="2.6" fill="#deb887"/><path d="M10 14V8l3-2h4l3 2v6z" fill="#12854a"/>')],
+ ["fgk","Fig. portero",icon('<circle cx="15" cy="3.6" r="2.6" fill="#deb887"/><path d="M10 14V8l3-2h4l3 2v6z" fill="#151515"/>')],
  ["att","Atacante",icon('<circle cx="15" cy="8" r="6"/>')],
  ["def","Defensor",icon('<circle cx="15" cy="8" r="6" fill="#c92a2a" stroke="#c92a2a"/>')],
  ["ap1","Apoyo 1",icon('<circle cx="15" cy="8" r="6"/>')],
@@ -964,7 +986,7 @@ const byKey=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
 const GROUPS=[
   {tool:"move"},
   {id:"court",name:"Pista"},
-  {id:"players",name:"Jugadores",keys:["att","def","ap1","ap2","gk","ball"]},
+  {id:"players",name:"Jugadores",keys:["att","def","ap1","ap2","gk","fatt","fdef","fap1","fap2","fgk","ball"]},
   {id:"teams",name:"Equipos"},
   {id:"material",name:"Material",keys:MATERIAL.map(m=>m[0])},
   {id:"text",name:"Texto",keys:["text"]},
@@ -1175,7 +1197,7 @@ function refresh(){
   $("play").disabled=d.frames.length<2;$("play").textContent=anim?"■ Parar":"▶ Animar";
   $("ej-subir").disabled=di===0;$("ej-bajar").disabled=di===s.drills.length-1;$("ej-borrar").disabled=s.drills.length<2;
   if(selLine&&!F().lines.includes(selLine))selLine=null;
-  const chosen=F().items.find(x=>x.id===sel);$("sel-del").hidden=!chosen&&!selLine;$("sel-straight").hidden=!selLine||!selLine.cp;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!isMaterial(chosen.k);paintMatMenu();$("sel-rot").hidden=!chosen||!ROTATES.includes(chosen.k);$("sel-edit").hidden=chosen?.k!=="text";
+  const chosen=F().items.find(x=>x.id===sel);$("sel-del").hidden=!chosen&&!selLine;$("sel-straight").hidden=!selLine||!selLine.cp;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!(isMaterial(chosen.k)||isFig(chosen));paintMatMenu();$("sel-rot").hidden=!chosen||!(ROTATES.includes(chosen.k)||isFig(chosen));$("sel-edit").hidden=chosen?.k!=="text";
   $("hint").textContent=(tool==="ink"?"Escribe con el Apple Pencil en cualquier punto de la pista. Con la Goma borras trazos.":tool==="text"?"Toca la pista para escribir. Toca un texto para moverlo, editarlo o quitarlo.":tool==="pass"?"Arrastra del pasador al receptor. El pase siempre es recto.":tool==="free"?"Dibuja a mano alzada, con cualquier forma.":HINTS[tool])||(LINES.includes(tool)?HINTS.line:HINTS.token);
   render();
 }
@@ -1217,9 +1239,10 @@ pointer($("editor"),{
       sel=null;drag={newText:p};
     }else if(tool!=="move"){
       snapshot();
-      const all=D().frames.flatMap(x=>x.items).filter(x=>x.k===tool);
+      const kind=FIG[tool]||tool,all=D().frames.flatMap(x=>x.items).filter(x=>x.k===kind);
       let n=1;while(all.some(x=>x.label===String(n)))n++;
-      const it={id:uid(),k:tool,label:TEAM_KEYS.includes(tool)?String(n):tool==="gk"?"P":"",x:p[0],y:p[1]};
+      const it={id:uid(),k:kind,label:TEAM_KEYS.includes(kind)?String(n):kind==="gk"?"P":"",x:p[0],y:p[1]};
+      if(FIG[tool]){it.fig=true;it.size="m";it.rot=0}
       if(isMaterial(tool))it.size=matSize[tool]||"m";
       if(tool==="cone"||tool==="disc")it.c=coneColor;
       f.items.push(it);settle(f.items,it,drillGap());sel=null;save();
@@ -1272,7 +1295,7 @@ function confirmBtn(id,fn){const b=$(id),txt=b.textContent;let t;b.onclick=()=>{
 $("clear").onclick=()=>{if(!ready||(!F().items.length&&!F().lines.length))return;stop();snapshot();D().frames[fi]=frame();sel=null;save();refresh();toast("Paso limpiado. Puedes deshacerlo")};
 
 $("sel-edit").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(it?.k==="text")openText(null,it)};
-const resize=d=>{const it=F().items.find(i=>i.id===sel);if(!it||!isMaterial(it.k))return;const i=Math.max(0,Math.min(SIZE_KEYS.length-1,SIZE_KEYS.indexOf(it.size||"m")+d));if(SIZE_KEYS[i]===(it.size||"m"))return;snapshot();it.size=SIZE_KEYS[i];save();refresh()};
+const resize=d=>{const it=F().items.find(i=>i.id===sel);if(!it||!(isMaterial(it.k)||isFig(it)))return;const i=Math.max(0,Math.min(SIZE_KEYS.length-1,SIZE_KEYS.indexOf(it.size||"m")+d));if(SIZE_KEYS[i]===(it.size||"m"))return;snapshot();it.size=SIZE_KEYS[i];save();refresh()};
 $("sel-minus").onclick=()=>resize(-1);$("sel-plus").onclick=()=>resize(1);
 $("sel-rot").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(!it)return;snapshot();it.rot=((it.rot||0)+45)%360;save();refresh()};
 $("sel-del").onclick=()=>{snapshot();if(selLine&&F().lines.includes(selLine)){F().lines=F().lines.filter(l=>l!==selLine);selLine=null}else F().items=F().items.filter(i=>i.id!==sel);sel=null;save();refresh()};
@@ -1498,7 +1521,7 @@ function cleanSession(x){
   if(!x||!Array.isArray(x.drills))return null;
   const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),...(["s","l","xl"].includes(d?.fs)?{fs:d.fs}:{}),view:d?.view==="full"?"full":d?.view==="blank"?"blank":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
-      items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
+      items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(isMaterial(i.k)||(i.fig===true&&PLAYERS.includes(i.k))?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.fig===true&&PLAYERS.includes(i.k)?{fig:true}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
       lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&!["ink","free","pass","passd","shot"].includes(l.type)?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
   return drills.length?{id:id(x.id),name:str(x.name,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),drills}:null;
 }
