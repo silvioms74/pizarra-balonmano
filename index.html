@@ -152,6 +152,8 @@ body.land #app{visibility:hidden}
 body.land #board-stage,body.land #editor-stage{visibility:visible;position:fixed;z-index:5;margin:0;height:auto;min-height:0;aspect-ratio:auto;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:calc(var(--side) + env(safe-area-inset-right,0px));background:var(--bg)}
 body.land #editor-stage[data-view]{height:auto;aspect-ratio:auto;margin:0}
 body.land #menu,body.land #court-pop{visibility:visible}
+/* el menú de la pizarra es un desplegable junto al botón Menú */
+#menu{left:auto;bottom:auto;right:8px;top:48px;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 60px);border:2px solid var(--accent);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:12px 14px}
 body.land #side{display:flex;flex-direction:column;gap:4px;position:fixed;z-index:8;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);right:0;width:calc(var(--side) + env(safe-area-inset-right,0px));padding:4px;padding-right:calc(4px + env(safe-area-inset-right,0px));overflow-y:auto;background:var(--bg)}
 body.land.hide #side{display:none}
 body.land #side>*{flex:none}
@@ -1020,6 +1022,7 @@ const byKey=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
 const GROUPS=[
   {tool:"move"},
   {tool:"box"},
+  {id:"zones",name:"Zona",keys:["zrect","ztri","zoval"]},
   {id:"court",name:"Pista"},
   {id:"players",name:"Jugadores",keys:["att","def","ap1","ap2","gk","fatt","fdef","fap1","fap2","fgk","ball"]},
   {id:"teams",name:"Equipos"},
@@ -1027,7 +1030,6 @@ const GROUPS=[
   {id:"text",name:"Texto",keys:["text"]},
   {id:"ink",name:"Lápiz",keys:["ink"]},
   {id:"lines",name:"Líneas",keys:LINES},
-  {id:"zones",name:"Zona",keys:["zrect","ztri","zoval"]},
   {id:"lcolors",name:"Color línea"},
   {tool:"erase"},
   {action:"wipe"}
@@ -2379,7 +2381,16 @@ for(const box of document.querySelectorAll(".teams"))for(const k of box.closest(
 }
 
 /* ---------- Menú de la pizarra ---------- */
-function menu(open){if(open)$("court-pop").hidden=true;$("menu").hidden=!open;$("b-menu").setAttribute("aria-expanded",open)}
+function menu(open){
+  if(open)$("court-pop").hidden=true;$("menu").hidden=!open;$("b-menu").setAttribute("aria-expanded",open);
+  if(!open)return;
+  const r=$("b-menu").getBoundingClientRect(),m=$("menu").style,land=document.body.classList.contains("land");
+  const top=land?Math.max(8,r.top):r.bottom+6;
+  m.top=top+"px";m.bottom="auto";m.left="auto";
+  m.right=Math.max(8,land?innerWidth-r.left+8:innerWidth-r.right)+"px";
+  m.maxHeight=Math.max(160,innerHeight-top-10)+"px";
+}
+document.addEventListener("pointerdown",e=>{if(!$("menu").hidden&&!$("menu").contains(e.target)&&!$("b-menu").contains(e.target))menu(false)},true);
 $("b-menu").onclick=()=>menu($("menu").hidden);$("b-close").onclick=()=>menu(false);
 $("board").addEventListener("pointerdown",()=>{menu(false);court(false)});
 function court(open){if(open)menu(false);$("court-pop").hidden=!open;$("b-court").setAttribute("aria-expanded",open)}
