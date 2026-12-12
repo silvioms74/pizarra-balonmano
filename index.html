@@ -273,6 +273,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
       <div class="row" id="tools"></div>
       <div class="drop" id="d-players" hidden></div>
       <div class="drop" id="d-lines" hidden></div>
+      <div class="drop" id="d-zones" hidden></div>
       <div class="drop" id="d-lcolors" hidden><div class="row" id="lcolors" role="group" aria-label="Color de las líneas"></div></div>
       <div class="drop" id="d-teams" hidden><div class="row teams"></div></div>
       <div class="drop" id="d-material" hidden></div>
@@ -286,7 +287,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
       </div>
     </div>
     <div class="stage" id="editor-stage"><canvas id="editor" aria-label="Pista para dibujar el ejercicio"></canvas></div>
-    <div id="holder" hidden><button id="sel-edit">Editar texto</button><button id="sel-minus" aria-label="Más pequeño">Tamaño −</button><button id="sel-plus" aria-label="Más grande">Tamaño +</button><button id="sel-rot">Girar</button><button id="sel-straight">Enderezar</button><button id="sel-del">Quitar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="clear">Limpiar</button></div>
+    <div id="holder" hidden><button id="sel-edit">Editar texto</button><button id="sel-minus" aria-label="Más pequeño">Tamaño −</button><button id="sel-plus" aria-label="Más grande">Tamaño +</button><button id="sel-rot">Girar</button><button id="sel-straight">Enderezar</button><button id="sel-copy">Copiar</button><button id="sel-paste">Pegar</button><button id="sel-del">Quitar</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="clear">Limpiar</button></div>
     <div class="row" id="steps-row">
       <button id="step-prev" aria-label="Paso anterior">‹</button><strong id="step-n"></strong><button id="step-next" aria-label="Paso siguiente">›</button>
       <button id="step-add">Añadir paso</button><button id="step-del">Quitar paso</button>
@@ -357,6 +358,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
   <div id="menu" hidden>
     <div class="row"><strong>Opciones de la pizarra</strong><button id="b-close" class="sp">Cerrar</button></div>
     <div class="row" id="ptypes"></div>
+    <div class="row" id="zopts" hidden></div>
     <div class="row"><button id="reloj-reset">Reiniciar reloj</button></div>
     <div class="row">
       <select id="b-def" aria-label="Colocación" style="width:auto"><option value="6-0">Defensa 6-0</option><option value="5-1">Defensa 5-1</option><option value="3-2-1">Defensa 3-2-1</option></select>
@@ -893,7 +895,7 @@ function addInk(line,e,v,cv){
 const inkDone=l=>({...l,pts:simplify(l.pts,.012)});
 
 /* ---------- Datos de los entrenos ---------- */
-const frame=()=>({items:[],lines:[]});
+const frame=()=>({items:[],lines:[],zones:[]});
 const newDrill=n=>({id:uid(),name:"Ejercicio "+n,obj:"",notes:"",view:"half",frames:[frame()]});
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const newSession=()=>({id:uid(),name:"Nueva sesión",date:today(),drills:[newDrill(1)]});
@@ -979,14 +981,45 @@ const TOOLS=[
  ["free","Libre",icon('<path d="M2 12C7-2 12 16 17 7s8 3 11-3"/>')],
  ["ink","Lápiz",icon('<path d="M6 14l2-5L20 1l4 4L12 13zM18 3l4 4"/>')],
  ["text","Texto",icon('<path d="M8 3h14M15 3v11"/>')],
+ ["box","Selección",icon('<rect x="4" y="2" width="22" height="12" stroke-dasharray="3 2"/><path d="M12 6l5 3-2 1 2 3"/>')],
+ ["zrect","Rectángulo",icon('<rect x="4" y="3" width="22" height="10" fill="currentColor" fill-opacity=".3"/>')],
+ ["ztri","Triángulo",icon('<path d="M15 2L27 14H3z" fill="currentColor" fill-opacity=".3"/>')],
+ ["zoval","Óvalo",icon('<ellipse cx="15" cy="8" rx="12" ry="6" fill="currentColor" fill-opacity=".3"/>')],
  ["erase","Goma",icon('<path d="M10 13l-5-5 9-6 8 6-7 5zM8 15h18"/>')]
 ];
-const HINTS={move:"Arrastra una ficha o material. Tócalo para quitarlo o girarlo.",erase:"Arrastra para borrar trazos. Toca una ficha para quitarla.",token:"Toca la pista para colocar. Arrastra una ficha existente para moverla.",line:"Arrastra sobre la pista para dibujar. La flecha puede ser curva."};
+const HINTS={zrect:"Arrastra en la pista para sombrear una zona. Con Mover tócala para cambiarla o quitarla.",ztri:"Arrastra en la pista para sombrear un triángulo (la punta es donde empiezas).",zoval:"Arrastra en la pista para sombrear un óvalo.",box:"Arrastra para rodear elementos y selecciónalos. Arrástralos juntos, Copiar y Pegar.",move:"Arrastra una ficha o material. Tócalo para quitarlo o girarlo.",erase:"Arrastra para borrar trazos. Toca una ficha para quitarla.",token:"Toca la pista para colocar. Arrastra una ficha existente para moverla.",line:"Arrastra sobre la pista para dibujar. La flecha puede ser curva."};
+// ---- zonas sombreadas (rectángulo, triángulo, óvalo) con color y transparencia
+const ZC={rojo:["Rojo","#c92a2a"],azul:["Azul","#1a5fd0"],verde:["Verde","#12854a"],amarillo:["Amarillo","#f2c200"],naranja:["Naranja","#f07d1a"],morado:["Morado","#7a3fc2"],gris:["Gris","#777777"],negro:["Negro","#111111"]};
+const ZA=[["Muy suave",.15],["Suave",.3],["Media",.5],["Fuerte",.75]];
+const ZSHAPE={zrect:"rect",ztri:"tri",zoval:"oval"};
+let zcol="rojo",zalpha=.3,selZone=null;
+const Z=f=>f.zones||(f.zones=[]);
+function zPts(z){
+  const {x0,y0,x1,y1}=z;
+  if(z.shape==="rect")return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  if(z.shape==="tri")return [[(x0+x1)/2,y0],[x1,y1],[x0,y1]];
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=Math.abs(x1-x0)/2,ry=Math.abs(y1-y0)/2;
+  return Array.from({length:48},(_,i)=>{const a=i/48*Math.PI*2;return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)]});
+}
+function zHit(z,[x,y]){const P=zPts(z);let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)ins=!ins}return ins}
+const zAt=(f,p)=>{const zs=Z(f);for(let i=zs.length-1;i>=0;i--)if(zHit(zs[i],p))return zs[i];return null};
+function drawZone(c,v,z,selected){
+  const hex=(ZC[z.c]||ZC.rojo)[1],r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16),a=z.a??.3;
+  c.save();c.beginPath();zPts(z).forEach((pt,i)=>{const q=v.to(pt);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.closePath();
+  c.fillStyle=`rgba(${r},${g},${b},${a})`;c.fill();c.lineWidth=1.5;c.strokeStyle=`rgba(${r},${g},${b},${Math.min(1,a+.35)})`;c.stroke();
+  if(selected){c.setLineDash([6,4]);c.lineWidth=2.5;c.strokeStyle="#ff7a00";c.stroke()}
+  c.restore();
+}
+const zNew=(shape,c,a,p)=>({id:uid(),shape,c,a,x0:p[0],y0:p[1],x1:p[0],y1:p[1]});
+const zBig=z=>Math.abs(z.x1-z.x0)>.5&&Math.abs(z.y1-z.y0)>.5;
+const zClean=a=>(Array.isArray(a)?a:[]).slice(0,40).filter(z=>z&&["rect","tri","oval"].includes(z.shape)&&[z.x0,z.y0,z.x1,z.y1].every(Number.isFinite)).map(z=>({id:/^[\w-]{1,40}$/.test(z.id)?z.id:uid(),shape:z.shape,c:Object.hasOwn(ZC,z.c)?z.c:"rojo",a:Number.isFinite(z.a)?Math.max(.05,Math.min(1,z.a)):.3,x0:z.x0,y0:z.y0,x1:z.x1,y1:z.y1}));
+const zCopy=a=>a.map(z=>({...z,id:uid()}));
 const LINES=["run","double","pass","passd","dribble","shot","block","free"];
 // Botones agrupados en menús desplegables
 const byKey=Object.fromEntries(TOOLS.map(t=>[t[0],t]));
 const GROUPS=[
   {tool:"move"},
+  {tool:"box"},
   {id:"court",name:"Pista"},
   {id:"players",name:"Jugadores",keys:["att","def","ap1","ap2","gk","fatt","fdef","fap1","fap2","fgk","ball"]},
   {id:"teams",name:"Equipos"},
@@ -994,6 +1027,7 @@ const GROUPS=[
   {id:"text",name:"Texto",keys:["text"]},
   {id:"ink",name:"Lápiz",keys:["ink"]},
   {id:"lines",name:"Líneas",keys:LINES},
+  {id:"zones",name:"Zona",keys:["zrect","ztri","zoval"]},
   {id:"lcolors",name:"Color línea"},
   {tool:"erase"},
   {action:"wipe"}
@@ -1126,6 +1160,19 @@ function paintMatMenu(){
     cols.append(b);
   }
 }
+{
+  const mk=(title,id)=>{const r=document.createElement("div"),t=document.createElement("span"),box=document.createElement("div");r.className="row";r.setAttribute("role","group");t.className="hint";t.textContent=title;box.className="row";box.id=id;r.append(t,box);$("d-zones").append(r);return box};
+  const cols=mk("Color","z-cols"),als=mk("Transparencia","z-alphas");
+  for(const [k,[name,val]] of Object.entries(ZC)){const b=document.createElement("button"),i=document.createElement("i");b.dataset.zc=k;b.className="swatch";b.title=name;b.setAttribute("aria-label",name);i.className="dot";i.style.background=val;b.append(i);
+    b.onclick=()=>{if(selZone){snapshot();selZone.c=k;save()}else{zcol=k;if(!ZSHAPE[tool]){tool="zrect";sel=null}}refresh()};cols.append(b)}
+  for(const [name,a] of ZA){const b=document.createElement("button");b.dataset.za=a;b.textContent=name;
+    b.onclick=()=>{if(selZone){snapshot();selZone.a=a;save()}else{zalpha=a;if(!ZSHAPE[tool]){tool="zrect";sel=null}}refresh()};als.append(b)}
+}
+function paintZ(){
+  const c=selZone?selZone.c:zcol,a=selZone?selZone.a:zalpha;
+  for(const b of $("z-cols").children)b.setAttribute("aria-pressed",b.dataset.zc===c);
+  for(const b of $("z-alphas").children)b.setAttribute("aria-pressed",Math.abs(+b.dataset.za-a)<.01);
+}
 // cada botón de grupo muestra la opción elegida
 function groupLabels(){
   const two=()=>`<svg class="ic" viewBox="0 0 30 16" aria-hidden="true"><circle cx="9" cy="8" r="6" style="fill:${TEAM[teams.att][1]}"/><circle cx="21" cy="8" r="6" style="fill:${TEAM[teams.def][1]}"/></svg>`;
@@ -1151,6 +1198,10 @@ for(const [k,name] of [["","Automático"],...Object.entries(TEAM).map(([k,t])=>[
   b.onclick=()=>{lineColor=k;for(const x of $("lcolors").querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);if(!LINES.includes(tool)){tool="run";sel=null}drop(null);refresh()};
   $("lcolors").append(b);
 }
+// selección múltiple (herramienta Selección) y portapapeles de elementos
+let msel={fi:0,items:new Set(),lines:new Set(),zones:new Set()},clip=null;
+const mkSel=(i=[],l=[],z=[])=>({fi,items:new Set(i),lines:new Set(l),zones:new Set(z)});
+const msN=()=>msel.items.size+msel.lines.size+msel.zones.size,msClear=()=>{msel=mkSel()};
 let ev,whiteCourt=local.get("bm-fondo")!==false;
 $("fondo").value=whiteCourt?"blanco":"color";
 $("fondo").onchange=e=>{whiteCourt=e.target.value==="blanco";local.set("bm-fondo",whiteCourt);render()};
@@ -1159,6 +1210,7 @@ function render(){
   if(document.body.classList.contains("land"))setSide();
   const {c,w,h}=fit($("editor"));if(!w)return;
   ev=makeView(w,h,viewMode(D()),needOf(F()),{flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;ev.blank=D().view==="blank";drawCourt(c,ev);
+  (anim?D().frames[anim.i]:F()).zones?.forEach(z=>drawZone(c,ev,z,z===selZone&&!anim));if(drag?.zone)drawZone(c,ev,drag.zone,false);
   let items=F().items,lines=F().lines;
   if(anim){
     const a=D().frames[anim.i],b=D().frames[anim.i+1],t=anim.t;
@@ -1177,6 +1229,14 @@ function render(){
   }
   // lo escrito a mano queda por encima de las fichas
   lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,ev,l));if(drag?.ink)drawLine(c,ev,drag.ink);
+  if(tool==="box"&&!anim){
+    c.save();c.lineJoin=c.lineCap="round";
+    for(const z of Z(F()))if(msel.zones.has(z))drawZone(c,ev,z,true);
+    for(const l of lines)if(msel.lines.has(l)){c.beginPath();l.pts.forEach((pt,i)=>{const q=ev.to(pt);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.strokeStyle="rgba(255,122,0,.4)";c.lineWidth=9;c.stroke()}
+    for(const it of items)if(msel.items.has(it.id)){const q=ev.to([it.x,it.y]);c.beginPath();c.arc(q[0],q[1],Math.max(15,ev.s*.8),0,7);c.strokeStyle="#ff7a00";c.lineWidth=2.5;c.setLineDash([5,4]);c.stroke();c.setLineDash([])}
+    if(drag?.box){const [a,b]=[drag.box.a,drag.box.b];c.setLineDash([6,4]);c.lineWidth=1.5;c.strokeStyle="#0a58ca";c.fillStyle="rgba(10,88,202,.1)";c.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
+    c.restore();
+  }
 }
 function refresh(){
   if(!ready)return;
@@ -1199,7 +1259,9 @@ function refresh(){
   $("play").disabled=d.frames.length<2;$("play").textContent=anim?"■ Parar":"▶ Animar";
   $("ej-subir").disabled=di===0;$("ej-bajar").disabled=di===s.drills.length-1;$("ej-borrar").disabled=s.drills.length<2;
   if(selLine&&!F().lines.includes(selLine))selLine=null;
-  const chosen=F().items.find(x=>x.id===sel);$("sel-del").hidden=!chosen&&!selLine;$("sel-straight").hidden=!selLine||!selLine.cp;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!(isMaterial(chosen.k)||isFig(chosen));paintMatMenu();$("sel-rot").hidden=!chosen||!(ROTATES.includes(chosen.k)||isFig(chosen));$("sel-edit").hidden=chosen?.k!=="text";
+  if(tool!=="box"||msel.fi!==fi)msClear();else{msel.items=new Set([...msel.items].filter(id=>F().items.some(i=>i.id===id)));msel.lines=new Set([...msel.lines].filter(l=>F().lines.includes(l)));msel.zones=new Set([...msel.zones].filter(z=>Z(F()).includes(z)))}
+  if(selZone&&!Z(F()).includes(selZone))selZone=null;paintZ();
+  const chosen=F().items.find(x=>x.id===sel);$("sel-del").hidden=!chosen&&!selLine&&!selZone&&!msN();$("sel-copy").hidden=!chosen&&!selLine&&!selZone&&!msN();$("sel-paste").hidden=!clip;$("sel-straight").hidden=!selLine||!selLine.cp;$("sel-minus").hidden=$("sel-plus").hidden=!chosen||!(isMaterial(chosen.k)||isFig(chosen));paintMatMenu();$("sel-rot").hidden=!chosen||!(ROTATES.includes(chosen.k)||isFig(chosen));$("sel-edit").hidden=chosen?.k!=="text";
   $("hint").textContent=(tool==="ink"?"Escribe con el Apple Pencil en cualquier punto de la pista. Con la Goma borras trazos.":tool==="text"?"Toca la pista para escribir. Toca un texto para moverlo, editarlo o quitarlo.":tool==="pass"?"Arrastra del pasador al receptor. El pase siempre es recto.":tool==="free"?"Dibuja a mano alzada, con cualquier forma.":HINTS[tool])||(LINES.includes(tool)?HINTS.line:HINTS.token);
   render();
 }
@@ -1215,23 +1277,36 @@ pointer($("editor"),{
   cancel(){if(drag?.moved||drag?.erase?.done)save();drag=null;refresh()},
   down(px,py,e){
     if(!ready)return;if(writing){commitText();return}if(anim){stop();refresh();return}
-    const f=F(),p=clampPt(ev,ev.from(px,py)),hit=hitItem(ev,f.items,px,py);
+    const f=F(),p=clampPt(ev,ev.from(px,py)),hit=hitItem(ev,f.items,px,py);selZone=null;
     // tirador de la línea seleccionada: arrastrarlo curva la línea
     if(selLine&&f.lines.includes(selLine)&&tool!=="ink"&&tool!=="erase"&&tool!=="text"){
       const q=ev.to(handleOf(selLine));
       if(dist(q,[px,py])<Math.max(24,ev.s*.6)){drag={handle:selLine,start:[px,py],moved:false};sel=null;refresh();return}
     }
+    if(tool==="box"){
+      selLine=null;sel=null;
+      const hl=hit?null:(k=>k>=0?f.lines[k]:null)(hitLine(ev,f.lines,px,py)),hz=hit||hl?null:zAt(f,p);
+      if(hit||hl||hz){
+        if(hit?!msel.items.has(hit.id):hl?!msel.lines.has(hl):!msel.zones.has(hz))msel=mkSel(hit?[hit.id]:[],hl?[hl]:[],hz?[hz]:[]);
+        drag={group:{start:[px,py],p0:p,moved:false,items:f.items.filter(i=>msel.items.has(i.id)).map(i=>[i,i.x,i.y]),lines:[...msel.lines].map(l=>[l,JSON.stringify(l.pts),JSON.stringify(l.cp??null)]),zones:Z(f).filter(z=>msel.zones.has(z)).map(z=>[z,[z.x0,z.y0,z.x1,z.y1]])}};
+      }else{msClear();drag={box:{a:[px,py],b:[px,py]}}}
+      refresh();return;
+    }
     if(tool!=="move"||hit)selLine=null;
     if(tool==="move"&&!hit){
       const k=hitLine(ev,f.lines.filter(l=>!noBend(l)),px,py);
-      selLine=k>=0?f.lines.filter(l=>!noBend(l))[k]:null;sel=null;refresh();return;
+      selLine=k>=0?f.lines.filter(l=>!noBend(l))[k]:null;sel=null;
+      if(!selLine){const z=zAt(f,p);if(z){selZone=z;drag={group:{start:[px,py],p0:p,moved:false,items:[],lines:[],zones:[[z,[z.x0,z.y0,z.x1,z.y1]]]}}}}
+      refresh();return;
     }
     if(tool==="ink"){
       sel=null;
       if(writes(e))drag={ink:{type:"ink",c:inkColor,...(inkW==="n"?{}:{w:inkW}),pts:[inkPt(ev,px,py)]}};
       else if(hit){sel=hit.id;drag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],start:[px,py],balls:balls(f.items).filter(b=>holderOf(f.items,b)===hit)}}
+    }else if(ZSHAPE[tool]){
+      sel=null;drag={zone:zNew(ZSHAPE[tool],zcol,zalpha,p)};
     }else if(tool==="erase"){
-      drag={erase:{hit,start:[px,py],last:[px,py],moved:false,done:false}};
+      drag={erase:{hit,start:[px,py],last:[px,py],moved:false,done:false,zone:!hit&&hitLine(ev,f.lines,px,py)<0?zAt(f,p):null}};
       if(!hit)eraseLines([px,py],[px,py]);
     }else if(LINES.includes(tool)){
       drag={line:{type:tool,c:lineColor,pts:[hit&&tool!=="free"&&hit.k!=="text"?[hit.x,hit.y]:p]},start:[px,py]};
@@ -1254,6 +1329,16 @@ pointer($("editor"),{
   move(px,py,e){
     if(!drag||drag.newText)return;
     if(drag.ink){addInk(drag.ink,e,ev,$("editor"));render();return}
+    if(drag.box){drag.box.b=[px,py];render();return}
+    if(drag.zone){[drag.zone.x1,drag.zone.y1]=clampPt(ev,ev.from(px,py));render();return}
+    if(drag.group){const g=drag.group;
+      if(!g.moved){if(dist(g.start,[px,py])<4)return;snapshot();g.moved=true}
+      const q=ev.from(px,py),dx=q[0]-g.p0[0],dy=q[1]-g.p0[1];
+      for(const [it,ox,oy] of g.items)[it.x,it.y]=clampPt(ev,[ox+dx,oy+dy]);
+      for(const [l,pts,cp] of g.lines){l.pts=JSON.parse(pts).map(([x,y])=>[r2(x+dx),r2(y+dy)]);const c0=JSON.parse(cp);if(Array.isArray(c0))l.cp=[r2(c0[0]+dx),r2(c0[1]+dy)]}
+      for(const [z,o] of g.zones||[]){z.x0=r2(o[0]+dx);z.y0=r2(o[1]+dy);z.x1=r2(o[2]+dx);z.y1=r2(o[3]+dy)}
+      for(const b of balls(F().items))if(!msel.items.has(b.id)){const h=holderOf(F().items,b);if(h&&msel.items.has(h.id))carry(b,h,drillGap())}
+      render();return}
     if(drag.erase){const g=drag.erase;
       if(!g.moved&&dist(g.start,[px,py])<8)return;
       g.moved=true;eraseLines(g.last,[px,py]);g.last=[px,py];render();return}
@@ -1270,8 +1355,15 @@ pointer($("editor"),{
   up(){
     if(!drag)return;
     if(drag.ink){snapshot();F().lines.push(inkDone(drag.ink));save();drag=null;refresh();return}
+    if(drag.zone){const z=drag.zone;drag=null;if(zBig(z)){snapshot();Z(F()).push(z);save()}refresh();return}
+    if(drag.box){const [a,b]=[drag.box.a,drag.box.b],x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]),f=F();
+      const inn=pt=>{const q=ev.to(pt);return q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1};
+      if(x1-x0>4||y1-y0>4)msel={fi,items:new Set(f.items.filter(i=>inn([i.x,i.y])).map(i=>i.id)),lines:new Set(f.lines.filter(l=>l.pts.length&&l.pts.every(inn))),zones:new Set(Z(f).filter(z=>zPts(z).every(inn)))};
+      drag=null;refresh();return}
+    if(drag.group){const m=drag.group.moved;drag=null;if(m)save();refresh();return}
     if(drag.erase){const g=drag.erase,f=F();
       if(!g.moved&&g.hit&&f.items.includes(g.hit)){snapshot();f.items.splice(f.items.indexOf(g.hit),1);g.done=true}
+      else if(!g.moved&&g.zone&&Z(f).includes(g.zone)){snapshot();f.zones=Z(f).filter(z=>z!==g.zone);g.done=true}
       if(g.done)save();drag=null;refresh();return}
     if(drag.handle){if(drag.moved)save();drag=null;refresh();return}
     if(drag.newText){const pos=drag.newText;drag=null;refresh();openText(pos);return}
@@ -1300,10 +1392,43 @@ $("sel-edit").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(it?.k==="te
 const resize=d=>{const it=F().items.find(i=>i.id===sel);if(it&&isFig(it)){const j=Math.max(0,Math.min(2,FIG_KEYS.indexOf(figKey(it.size))+d));if(FIG_KEYS[j]===figKey(it.size))return;snapshot();it.size=FIG_KEYS[j];save();refresh();return}if(!it||!(isMaterial(it.k)||isFig(it)))return;const i=Math.max(0,Math.min(SIZE_KEYS.length-1,SIZE_KEYS.indexOf(it.size||"m")+d));if(SIZE_KEYS[i]===(it.size||"m"))return;snapshot();it.size=SIZE_KEYS[i];save();refresh()};
 $("sel-minus").onclick=()=>resize(-1);$("sel-plus").onclick=()=>resize(1);
 $("sel-rot").onclick=()=>{const it=F().items.find(i=>i.id===sel);if(!it)return;snapshot();it.rot=((it.rot||0)+45)%360;save();refresh()};
-$("sel-del").onclick=()=>{snapshot();if(selLine&&F().lines.includes(selLine)){F().lines=F().lines.filter(l=>l!==selLine);selLine=null}else F().items=F().items.filter(i=>i.id!==sel);sel=null;save();refresh()};
+$("sel-del").onclick=()=>{snapshot();if(msN()){const f=F();f.items=f.items.filter(i=>!msel.items.has(i.id));f.lines=f.lines.filter(l=>!msel.lines.has(l));f.zones=Z(f).filter(z=>!msel.zones.has(z));msClear()}else if(selZone&&Z(F()).includes(selZone)){F().zones=Z(F()).filter(z=>z!==selZone);selZone=null}else if(selLine&&F().lines.includes(selLine)){F().lines=F().lines.filter(l=>l!==selLine);selLine=null}else F().items=F().items.filter(i=>i.id!==sel);sel=null;save();refresh()};
+function copySel(){
+  const f=F();let its=f.items.filter(i=>msel.items.has(i.id)),ls=f.lines.filter(l=>msel.lines.has(l)),zs=Z(f).filter(z=>msel.zones.has(z));
+  if(!its.length&&!ls.length&&!zs.length){const one=f.items.find(i=>i.id===sel);if(one)its=[one];else if(selLine&&f.lines.includes(selLine))ls=[selLine];else if(selZone&&Z(f).includes(selZone))zs=[selZone]}
+  if(!its.length&&!ls.length&&!zs.length)return toast("Selecciona antes con la herramienta Selección");
+  clip={items:JSON.parse(JSON.stringify(its)),lines:JSON.parse(JSON.stringify(ls)),zones:JSON.parse(JSON.stringify(zs)),n:0};
+  toast("Copiado ("+(its.length+ls.length+zs.length)+")");refresh();
+}
+function pasteSel(){
+  if(!clip||!ready)return;stop();snapshot();clip.n++;
+  const f=F(),off=1.2*clip.n,ids={},items=[],lines=[],all=()=>D().frames.flatMap(x=>x.items).concat(items);
+  for(const i of clip.items){const n=JSON.parse(JSON.stringify(i));ids[i.id]=n.id=uid();items.push(n)}
+  for(const n of items){
+    [n.x,n.y]=clampPt(ev,[n.x+off,n.y+off]);
+    if(n.holder)n.holder=ids[n.holder]||undefined;if(!n.holder)delete n.holder;
+    if(TEAM_KEYS.includes(n.k)&&/^\d+$/.test(n.label||"")){let k=1;while(all().some(x=>x!==n&&x.k===n.k&&x.label===String(k)))k++;n.label=String(k)}
+  }
+  for(const l of clip.lines){const n=JSON.parse(JSON.stringify(l));n.pts=n.pts.map(([x,y])=>[r2(x+off),r2(y+off)]);if(Array.isArray(n.cp))n.cp=[r2(n.cp[0]+off),r2(n.cp[1]+off)];lines.push(n)}
+  const zones=(clip.zones||[]).map(z=>({...z,id:uid(),x0:r2(z.x0+off),y0:r2(z.y0+off),x1:r2(z.x1+off),y1:r2(z.y1+off)}));
+  f.items.push(...items);f.lines.push(...lines);Z(f).push(...zones);
+  tool="box";sel=null;selLine=null;selZone=null;msel=mkSel(items.map(i=>i.id),lines,zones);
+  save();refresh();toast("Pegado ("+(items.length+lines.length+zones.length)+")");
+}
+$("sel-copy").onclick=copySel;$("sel-paste").onclick=pasteSel;
+document.addEventListener("keydown",e=>{
+  if($("entrenos").hidden||!ready)return;
+  const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey){
+    const k=e.key.toLowerCase();
+    if(k==="c"&&!String(getSelection()).length){e.preventDefault();copySel()}
+    else if(k==="v"&&clip){e.preventDefault();pasteSel()}
+  }else if((e.key==="Delete"||e.key==="Backspace")&&msN()){e.preventDefault();$("sel-del").click()}
+  else if(e.key==="Escape"&&msN()){msClear();refresh()}
+});
 $("sel-straight").onclick=()=>{if(!selLine)return;snapshot();delete selLine.cp;save();refresh()};
 // todos los botones de acción van junto a Mover, Jugadores, Líneas…
-for(const id of ["clear","png","undo","redo","sel-edit","sel-minus","sel-plus","sel-rot","sel-straight","sel-del"]){const b=$(id);b.classList.add("tool");$("tools").append(b)}
+for(const id of ["clear","png","undo","redo","sel-edit","sel-minus","sel-plus","sel-rot","sel-straight","sel-copy","sel-paste","sel-del"]){const b=$(id);b.classList.add("tool");$("tools").append(b)}
 $("holder").remove();
 
 // Un paso nuevo coloca cada ficha donde termina su flecha
@@ -1328,7 +1453,7 @@ function advance(f,gap){gap??=drillGap();
   }
   return {items,lines:[]};
 }
-$("step-add").onclick=()=>{if(!ready)return;if(D().frames.length>=20)return toast("Máximo 20 pasos por ejercicio");stop();snapshot();D().frames.splice(fi+1,0,advance(F()));fi++;sel=null;save();refresh()};
+$("step-add").onclick=()=>{if(!ready)return;if(D().frames.length>=20)return toast("Máximo 20 pasos por ejercicio");stop();snapshot();D().frames.splice(fi+1,0,{...advance(F()),zones:zCopy(Z(F()))});fi++;sel=null;save();refresh()};
 $("step-del").onclick=()=>{stop();snapshot();D().frames.splice(fi,1);fi=Math.max(0,fi-1);sel=null;save();refresh()};
 $("step-prev").onclick=()=>{stop();fi--;sel=null;refresh()};
 $("step-next").onclick=()=>{stop();fi++;sel=null;refresh()};
@@ -1524,6 +1649,7 @@ function cleanSession(x){
   const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),...(["s","l","xl"].includes(d?.fs)?{fs:d.fs}:{}),view:d?.view==="full"?"full":d?.view==="blank"?"blank":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(i.fig===true&&PLAYERS.includes(i.k)?{size:figKey(i.size)}:isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.fig===true&&PLAYERS.includes(i.k)?{fig:true}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
+      zones:zClean(f?.zones),
       lines:(Array.isArray(f?.lines)?f.lines:[]).filter(l=>l&&(LINES.includes(l.type)||l.type==="ink")&&Array.isArray(l.pts)&&l.pts.length&&l.pts.every(pt)).map(l=>({type:l.type,c:Object.hasOwn(l.type==="ink"?TEXT_COLOR:TEAM,l.c)?l.c:"",pts:l.pts.map(p=>[p[0],p[1]]),...(l.type==="ink"&&(l.w==="f"||l.w==="g")?{w:l.w}:{}),...(pt(l.cp)&&!["ink","free","pass","passd","shot"].includes(l.type)?{cp:[l.cp[0],l.cp[1]]}:{})}))}))}));
   return drills.length?{id:id(x.id),name:str(x.name,60),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),drills}:null;
 }
@@ -1562,6 +1688,7 @@ function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
   const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:mode==="mid"?18.55:20.8)/(mode==="short"||mode==="mid"?20.3:20.6));
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
   const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;v.blank=d.view==="blank";drawCourt(c,v);
+  (f.zones||[]).forEach(z=>drawZone(c,v,z));
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
 }
@@ -2054,8 +2181,8 @@ function lineup(mode,sys,seven){
 }
 let B=local.get("bm-pizarra");
 if(!B||!Array.isArray(B.items)||!Array.isArray(B.lines))B={mode:"half",sys:"6-0",items:lineup("half","6-0"),lines:[]};
-const bsync=()=>{B.steps[B.fi]={items:B.items,lines:B.lines}};
-const blink=()=>{const s=B.steps[B.fi];B.items=s.items;B.lines=s.lines};
+const bsync=()=>{B.steps[B.fi]={items:B.items,lines:B.lines,zones:B.zones||[]}};
+const blink=()=>{const s=B.steps[B.fi];B.items=s.items;B.lines=s.lines;B.zones=s.zones=zClean(s.zones)};
 function bfix(){
   if(!Array.isArray(B.steps)||!B.steps.length)B.steps=[{items:B.items,lines:B.lines}];
   B.steps=B.steps.filter(f=>f&&Array.isArray(f.items)&&Array.isArray(f.lines)).slice(0,20);
@@ -2084,6 +2211,7 @@ function brender(){
   }
   const need=Math.max(13.6,...B.steps.flatMap(f=>[...f.items.map(i=>i.y+.58),...f.lines.flatMap(l=>l.pts.map(p=>p[1]))]));
   bv=makeView(w,h,B.mode==="full"?"full":"short",need,{flip:!!B.flip&&B.mode!=="full"});drawCourt(c,bv);
+  (banim?B.steps[banim.i].zones:B.zones)?.forEach(z=>drawZone(c,bv,z));if(bdrag?.zone)drawZone(c,bv,bdrag.zone);
   lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,bv,l));if(bdrag&&bdrag.line)drawLine(c,bv,bdrag.line);
   items.forEach(i=>drawItem(c,bv,i,bdrag&&bdrag.item===i));
   lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,bv,l));if(bdrag?.ink)drawLine(c,bv,bdrag.ink);
@@ -2094,15 +2222,18 @@ function bui(){
   const t=$("b-lines");
   if(t){t.textContent=drawOn?"Líneas: sí":"Líneas: no";t.setAttribute("aria-pressed",drawOn);for(const b of [...$("pens").children,...$("ptypes").children])if(b!==t)b.disabled=!drawOn}
   $("b-ink").setAttribute("aria-pressed",inkOn);$("inks").hidden=!inkOn;
+  $("zopts").hidden=!ZSHAPE[pen.type]||inkOn;for(const b of $("zopts").children){if(b.dataset.zc)b.setAttribute("aria-pressed",b.dataset.zc===zcol);if(b.dataset.za)b.setAttribute("aria-pressed",Math.abs(+b.dataset.za-zalpha)<.01)}
   for(const b of $("pens").children)if(b.dataset.c)b.hidden=inkOn;
   $("b-flip-row").hidden=B.mode==="full";$("b-up").setAttribute("aria-pressed",!B.flip);$("b-down").setAttribute("aria-pressed",!!B.flip);$("b-half").setAttribute("aria-pressed",B.mode==="half");$("b-full").setAttribute("aria-pressed",B.mode==="full");
-  $("b-erase").setAttribute("aria-pressed",pen.type==="erase"&&!inkOn);$("b-clear").disabled=!B.lines.length;$("b-def").value=B.sys;$("b-seven").setAttribute("aria-pressed",!!B.seven);$("b-undo").disabled=!bhist.length;
+  $("b-erase").setAttribute("aria-pressed",pen.type==="erase"&&!inkOn);$("b-clear").disabled=!B.lines.length&&!B.zones.length;$("b-def").value=B.sys;$("b-seven").setAttribute("aria-pressed",!!B.seven);$("b-undo").disabled=!bhist.length;
   const n=B.steps.length;$("b-step-n").textContent=`Paso ${(banim?banim.i:B.fi)+1} de ${n}`;
   $("b-step-prev").disabled=!!banim||B.fi===0;$("b-step-next").disabled=!!banim||B.fi===n-1;$("b-step-del").disabled=n<2;
   $("b-play").disabled=n<2;$("b-play").textContent=banim?"■ Parar":"▶ Animar";brender();
 }
 for(const [col_,name] of PENS){const b=document.createElement("button");b.className="swatch";b.dataset.c=col_;b.title=name;b.setAttribute("aria-label","Rotulador "+name);const i=document.createElement("i");i.style.background=col_;b.append(i);b.onclick=()=>{pen.color=col_;if(pen.type==="erase")pen.type="free";bui()};$("pens").append(b)}
-for(const [t,name] of [["free","Libre"],["run","Flecha"],["double","Doble punta"],["pass","Pase"]]){const b=document.createElement("button");b.dataset.t=t;b.textContent=name;b.onclick=()=>{pen.type=t;inkOn=false;bui()};$("ptypes").append(b)}
+for(const [t,name] of [["free","Libre"],["run","Flecha"],["double","Doble punta"],["pass","Pase"],["zrect","Zona □"],["ztri","Zona △"],["zoval","Zona ○"]]){const b=document.createElement("button");b.dataset.t=t;b.textContent=name;b.onclick=()=>{pen.type=t;inkOn=false;bui()};$("ptypes").append(b)}
+for(const [k,[name,val]] of Object.entries(ZC)){const b=document.createElement("button"),i=document.createElement("i");b.dataset.zc=k;b.className="swatch";b.title=name;b.setAttribute("aria-label","Zona "+name);i.className="dot";i.style.background=val;b.append(i);b.onclick=()=>{zcol=k;bui()};$("zopts").append(b)}
+for(const [name,a] of ZA){const b=document.createElement("button");b.dataset.za=a;b.textContent=name;b.onclick=()=>{zalpha=a;bui()};$("zopts").append(b)}
 // Interruptor de líneas: apagado, el dedo solo mueve fichas
 let drawOn=local.get("bm-lineas")!==false;
 const toggle=document.createElement("button");toggle.id="b-lines";
@@ -2121,7 +2252,7 @@ $("b-step-next").onclick=()=>bgo(B.fi+1);
 $("b-step-add").onclick=()=>{
   if(B.steps.length>=20)return toast("Máximo 20 pasos por jugada");
   bstop();bsnap();const nf=advance({items:B.items,lines:B.lines},B.mode==="full"?.8:.7);
-  B.steps.splice(B.fi+1,0,nf);B.fi++;blink();bsave();bui();
+  nf.zones=zCopy(B.zones);B.steps.splice(B.fi+1,0,nf);B.fi++;blink();bsave();bui();
 };
 $("b-step-del").onclick=()=>{if(B.steps.length<2)return;bstop();bsnap();B.steps.splice(B.fi,1);B.fi=Math.max(0,B.fi-1);blink();bsave();bui()};
 $("b-play").onclick=()=>{
@@ -2154,7 +2285,11 @@ pointer($("board"),{
     if(banim){bstop();bui();return}
     const p=clampPt(bv,bv.from(px,py)),hit=hitItem(bv,B.items,px,py);
     if(inkOn&&writes(e))bdrag={ink:{type:"ink",c:inkColor,pts:[inkPt(bv,px,py)]}};
-    else if(!inkOn&&pen.type==="erase"){bdrag={erase:true,last:[px,py]};eraseSweep([px,py],[px,py])}
+    else if(!inkOn&&pen.type==="erase"){
+      const zi=hitItem(bv,B.items,px,py)||B.lines.length&&hitLine(bv,B.lines,px,py)>=0?null:zAt(B,p);
+      if(zi){bsnap();B.zones=B.zones.filter(z=>z!==zi);bsave();bui();return}
+      bdrag={erase:true,last:[px,py]};eraseSweep([px,py],[px,py])}
+    else if(drawOn&&ZSHAPE[pen.type])bdrag={zone:zNew(ZSHAPE[pen.type],zcol,zalpha,p)};
     else if(hit){
       bdrag={item:hit,dx:hit.x-p[0],dy:hit.y-p[1],before:bstr(),start:[px,py]};
       const {ball,who}=carrier(B.items);
@@ -2166,6 +2301,7 @@ pointer($("board"),{
   move(px,py,e){
     if(!bdrag)return;
     if(bdrag.ink){addInk(bdrag.ink,e,bv,$("board"));brender();return}
+    if(bdrag.zone){[bdrag.zone.x1,bdrag.zone.y1]=clampPt(bv,bv.from(px,py));brender();return}
     if(bdrag.erase){eraseSweep(bdrag.last,[px,py]);bdrag.last=[px,py]}
     else if(bdrag.item&&!bdrag.moved&&dist(bdrag.start,[px,py])<8)return; // temblor del dedo: sigue siendo un toque
     else{const p=clampPt(bv,bv.from(px,py));
@@ -2177,6 +2313,7 @@ pointer($("board"),{
   up(){
     if(!bdrag)return;
     if(bdrag.ink){bsnap();B.lines.push(inkDone(bdrag.ink));bdrag=null;bsave();bui();return}
+    if(bdrag.zone){const z=bdrag.zone;bdrag=null;if(zBig(z)){bsnap();B.zones.push(z)}bsave();bui();return}
     if(bdrag.line){const l=bdrag.line;if(l.type==="free"||l.pts.length>1){bsnap();if(l.type!=="free")l.pts=simplify(l.pts,.28);B.lines.push(l)}}
     else if(bdrag.item&&!bdrag.moved){
       const who=bdrag.item,now=Date.now();
@@ -2193,7 +2330,7 @@ pointer($("board"),{
   }
 });
 $("b-undo").onclick=()=>{if(bhist.length){bstop();B=JSON.parse(bhist.pop());bfix();bsave();rotate();bui()}};
-$("b-clear").onclick=()=>{if(B.lines.length){bsnap();B.lines=[];bsave();bui()}};
+$("b-clear").onclick=()=>{if(B.lines.length||B.zones.length){bsnap();B.lines=[];B.zones=[];bsave();bui()}};
 const reset=(mode,sys)=>{bstop();bsnap();B={mode,sys,seven:B.seven,flip:!!B.flip,items:lineup(mode,sys,B.seven),lines:[]};bfix();bsave();bui()};
 $("b-seven").onclick=()=>{bsnap();B.seven=!B.seven;const had=carrier(B.items);B.items=setSeven(B.items,B.mode,B.seven);if(had.who&&B.items.includes(had.who))carry(had.ball,had.who,GAP);bsave();bui()};
 $("b-reset").onclick=()=>reset(B.mode,B.sys);
