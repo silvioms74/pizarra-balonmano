@@ -156,7 +156,7 @@ body.land #board-stage,body.land #editor-stage{visibility:visible;position:fixed
 body.land #editor-stage[data-view]{height:auto;aspect-ratio:auto;margin:0}
 body.land #menu,body.land #court-pop{visibility:visible}
 /* el menú de la pizarra es un desplegable junto al botón Menú */
-#menu{left:auto;bottom:auto;right:8px;top:48px;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 60px);border:2px solid var(--accent);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:12px 14px}
+#menu,#court-pop{left:auto;bottom:auto;right:8px;top:48px;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 60px);border:2px solid var(--accent);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:12px 14px}
 body.land #side{display:flex;flex-direction:column;gap:4px;position:fixed;z-index:8;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);right:0;width:calc(var(--side) + env(safe-area-inset-right,0px));padding:4px;padding-right:calc(4px + env(safe-area-inset-right,0px));overflow-y:auto;background:var(--bg)}
 body.land.hide #side{display:none}
 body.land #side>*{flex:none}
@@ -2392,16 +2392,27 @@ for(const box of document.querySelectorAll(".teams"))for(const k of box.closest(
 function menu(open){
   if(open)$("court-pop").hidden=true;$("menu").hidden=!open;$("b-menu").setAttribute("aria-expanded",open);
   if(!open)return;
-  const r=$("b-menu").getBoundingClientRect(),m=$("menu").style,land=document.body.classList.contains("land");
+  placePop($("menu"),$("b-menu"));
+}
+// coloca un desplegable bajo su botón (o a su lado en horizontal) sin salirse de la pantalla
+function placePop(pop,btn){
+  const r=btn.getBoundingClientRect(),m=pop.style,land=document.body.classList.contains("land"),w=Math.min(380,innerWidth-16);
   const top=land?Math.max(8,r.top):r.bottom+6;
-  m.top=top+"px";m.bottom="auto";m.left="auto";
-  m.right=Math.max(8,land?innerWidth-r.left+8:innerWidth-r.right)+"px";
+  let left=land?r.left-w-8:r.right-w;
+  if(r.left<innerWidth/2&&!land)left=r.left;
+  left=Math.max(8,Math.min(left,innerWidth-w-8));
+  m.top=top+"px";m.bottom="auto";m.right="auto";m.left=left+"px";
   m.maxHeight=Math.max(160,innerHeight-top-10)+"px";
 }
+document.addEventListener("pointerdown",e=>{if(!$("court-pop").hidden&&!$("court-pop").contains(e.target)&&!$("b-court").contains(e.target))court(false)},true);
 document.addEventListener("pointerdown",e=>{if(!$("menu").hidden&&!$("menu").contains(e.target)&&!$("b-menu").contains(e.target))menu(false)},true);
 $("b-menu").onclick=()=>menu($("menu").hidden);$("b-close").onclick=()=>menu(false);
 $("board").addEventListener("pointerdown",()=>{menu(false);court(false)});
-function court(open){if(open)menu(false);$("court-pop").hidden=!open;$("b-court").setAttribute("aria-expanded",open)}
+function court(open){
+  if(open)menu(false);$("court-pop").hidden=!open;$("b-court").setAttribute("aria-expanded",open);
+  if(!open)return;
+  placePop($("court-pop"),$("b-court"));
+}
 $("b-court").onclick=()=>court($("court-pop").hidden);$("c-close").onclick=()=>court(false);
 addEventListener("keydown",e=>{if(e.key==="Escape")menu(false)});
 
