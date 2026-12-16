@@ -306,7 +306,7 @@ body #entrenos>section.col[aria-label="Sesión"] #lista{gap:2px}
     <h2>Ejercicio</h2>
     <label>Nombre del ejercicio<input id="ej-nombre" maxlength="60"></label>
     <label>Objetivo<input id="ej-obj" list="obj-list" maxlength="140"><datalist id="obj-list"></datalist></label>
-    <div class="row"><button id="ej-guardar">Guardar ejercicio</button><button id="ej-ver">Ver PDF</button></div>
+    <div class="row"><button id="ej-guardar">Guardar ejercicio</button><button id="ej-ver">Ver PDF</button><button id="ej-img" title="Importar una imagen de un ejercicio hecho en otra app">Imagen</button><button id="ej-imgp" title="Pegar una imagen copiada">Pegar</button><button id="ej-imgq" hidden title="Quitar la imagen y volver a la pista dibujada">Quitar imagen</button><input id="ej-imgf" type="file" accept="image/*" hidden></div>
     </div>
     <div class="field"><span id="ej-notas-l">Explicación y variantes</span>
       <div id="rt-tb" role="toolbar" aria-label="Formato del texto">
@@ -423,7 +423,7 @@ function makeView(w,h,mode,need=13.6,opts={}){
   const cx=10, cy=crop?h/(2*s)-.35:mode==="full"?20:short?(len+.2-.35)/2:len/2;
   const to=([x,y])=>rot?[w/2+(y-cy)*s,h/2-(x-cx)*s]:flip?[w/2-(x-cx)*s,h/2-(y-cy)*s]:[w/2+(x-cx)*s,h/2+(y-cy)*s];
   const from=(px,py)=>{const a=(px-w/2)/s,b=(py-h/2)/s;return rot?[cx-b,cy+a]:flip?[cx-a,cy-b]:[cx+a,cy+b]};
-  return {w,h,s,len,crop,wide,rot,flip,mode,to,from};
+  return {w,h,s,len,crop,wide,rot,flip,mode,to,from,img:opts.img||null};
 }
 // Media pista de Entrenos: corta (16 m, como en tiempo muerto). Los ejercicios antiguos con algo por debajo
 // de esa zona conservan la media pista de 20 m para no perder nada.
@@ -434,7 +434,22 @@ function viewMode(d){
   return low?"half":"mid";
 }
 function needOf(f){return Math.max(13.6,...f.items.map(i=>i.y+.58),...f.lines.flatMap(l=>l.pts.map(p=>p[1])))}
+const imgC=new Map();
+// imagen de fondo de un ejercicio (ya decodificada); si aún no está lista se pide y se vuelve a dibujar al terminar
+function imgOf(src){
+  if(!src)return null;let i=imgC.get(src);
+  if(!i){i=new Image();i.onload=()=>{try{if(!$("entrenos").hidden)render();if(!$("biblio").hidden)libRender()}catch{}};i.src=src;imgC.set(src,i);if(imgC.size>120)imgC.delete(imgC.keys().next().value)}
+  return i.complete&&i.naturalWidth?i:null;
+}
 function drawCourt(c,v){
+  if(v.img){
+    // la imagen sustituye a la pista y se ajusta exactamente a su rectángulo; en pista entera se gira si hace falta
+    const a=v.to([0,0]),b=v.to([20,v.len]),x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]),iw=v.img.naturalWidth,ih=v.img.naturalHeight;
+    c.save();c.fillStyle="#fff";c.fillRect(x,y,w,h);
+    if(v.mode==="full"&&(iw>ih)!==(w>h)){c.translate(x+w/2,y+h/2);c.rotate(Math.PI/2);c.drawImage(v.img,-h/2,-w/2,h,w)}
+    else c.drawImage(v.img,x,y,w,h);
+    c.strokeStyle="#999";c.lineWidth=1;c.strokeRect(x,y,w,h);c.restore();return;
+  }
   c.save();
   const ink=v.white?"#333":"#fff";
   const o=v.to([0,0]),ex=v.to([1,0]),ey=v.to([0,1]);
@@ -1214,7 +1229,7 @@ function render(){
   if($("entrenos").hidden||!ready)return;
   if(document.body.classList.contains("land"))setSide();
   const {c,w,h}=fit($("editor"));if(!w)return;
-  ev=makeView(w,h,viewMode(D()),needOf(F()),{flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;ev.blank=D().view==="blank";drawCourt(c,ev);
+  ev=makeView(w,h,viewMode(D()),needOf(F()),{img:imgOf(D().img),flip:D().flip,orient:D().orient});ev.plain=true;ev.white=whiteCourt;ev.blank=D().view==="blank";drawCourt(c,ev);
   (anim?D().frames[anim.i]:F()).zones?.forEach(z=>drawZone(c,ev,z,z===selZone&&!anim));if(drag?.zone)drawZone(c,ev,drag.zone,false);
   let items=F().items,lines=F().lines;
   if(anim){
@@ -1244,6 +1259,7 @@ function render(){
   }
 }
 function refresh(){
+  try{imgUi()}catch{}
   if(!ready)return;
   const s=S(),d=D();
   $("sesiones").replaceChildren(...sessions.map((x,i)=>new Option((x.name||"Sin nombre")+(x.date?" · "+x.date.split("-").reverse().join("/"):""),i,false,i===si)));
@@ -1627,7 +1643,7 @@ $("png").onclick=()=>{
   // solo la pista, sin título: la imagen tiene las proporciones de la pista
   const d=D(),W=1200,mode=viewMode(d),H=Math.round(mode==="full"&&d.orient==="h"?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:mode==="mid"?18.55:20.8)/(mode==="short"||mode==="mid"?20.3:20.6)),cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const c=cv.getContext("2d");c.fillStyle=whiteCourt?"#fff":"#5c97cf";c.fillRect(0,0,W,H);
-  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=whiteCourt;v.blank=d.view==="blank";drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
+  const v=makeView(W,H,mode,13.6,{img:imgOf(d.img),flip:d.flip,orient:d.orient==="h"?"h":"v"});v.plain=true;v.white=whiteCourt;v.blank=d.view==="blank";drawCourt(c,v);F().lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,F().items);F().lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   const name=(d.name.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"ejercicio")+".png";
   cv.toBlob(b=>{if(b)offer(b,name,"Imagen guardada");else toast("No se pudo crear la imagen")},"image/png");
 };
@@ -1656,7 +1672,7 @@ function cleanSession(x){
   const pt=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
   const kinds=[...PLAYERS,"ball","text",...MATERIAL.map(m=>m[0])];
   if(!x||!Array.isArray(x.drills))return null;
-  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),...(["s","l","xl"].includes(d?.fs)?{fs:d.fs}:{}),view:d?.view==="full"?"full":d?.view==="blank"?"blank":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
+  const drills=x.drills.slice(0,25).map(d=>({id:id(d?.id),name:str(d?.name,60),obj:str(d?.obj,140),notes:str(d?.notes,3000),...(typeof d?.rich==="string"&&d.rich?{rich:cleanRich(d.rich)}:{}),...(["s","l","xl"].includes(d?.fs)?{fs:d.fs}:{}),...(typeof d?.img==="string"&&d.img.length<700000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.img)?{img:d.img}:{}),view:d?.view==="full"?"full":d?.view==="blank"?"blank":"half",flip:d?.flip===true,orient:d?.orient==="h"?"h":d?.orient==="v"?"v":undefined,
     frames:(Array.isArray(d?.frames)&&d.frames.length?d.frames:[frame()]).slice(0,20).map(f=>({
       items:(Array.isArray(f?.items)?f.items:[]).filter(i=>i&&kinds.includes(i.k)).map(i=>({id:id(i.id),k:i.k,label:str(i.label,3),x:num(i.x),y:num(i.y),rot:num(i.rot),...(i.fig===true&&PLAYERS.includes(i.k)?{size:figKey(i.size)}:isMaterial(i.k)?{size:Object.hasOwn(MAT_SIZE,i.size)?i.size:"m"}:{}),...(i.fig===true&&PLAYERS.includes(i.k)?{fig:true}:{}),...(i.k==="cone"||i.k==="disc"?{c:Object.hasOwn(CONE_COLOR,i.c)?i.c:"naranja"}:{}),...(i.k==="ball"&&typeof i.holder==="string"?{holder:id(i.holder)}:{}),...(i.k==="text"?{text:str(i.text,120),c:Object.hasOwn(TEXT_COLOR,i.c)?i.c:"negro",bg:i.bg===true}:{})})),
       zones:zClean(f?.zones),
@@ -1697,7 +1713,7 @@ libObjetivos();
 function thumbOf(d,W=320,fr=d.frames[0],pdf=false){
   const f=fr||frame(),mode=viewMode(d),hz=mode==="full"&&(pdf||d.orient==="h"),H=Math.round(hz?W*20.6/40.8:W*(mode==="full"?40.8:mode==="short"?16.55:mode==="mid"?18.55:20.8)/(mode==="short"||mode==="mid"?20.3:20.6));
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);
-  const v=makeView(W,H,mode,13.6,{flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;v.blank=d.view==="blank";drawCourt(c,v);
+  const v=makeView(W,H,mode,13.6,{img:imgOf(d.img),flip:d.flip,orient:hz?"h":"v"});v.plain=true;v.white=true;v.blank=d.view==="blank";drawCourt(c,v);
   (f.zones||[]).forEach(z=>drawZone(c,v,z));
   f.lines.filter(l=>l.type!=="ink").forEach(l=>drawLine(c,v,l));drawItems(c,v,f.items);f.lines.filter(l=>l.type==="ink").forEach(l=>drawLine(c,v,l));
   cv.setAttribute("role","img");cv.setAttribute("aria-label","Vista previa de "+(d.name||"ejercicio"));return cv;
@@ -2078,6 +2094,9 @@ async function pdfView(title,build,filename){
   box.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Preparando vista previa…"}));
   $("pdfv").hidden=false;$("pdf-dl").disabled=true;pdfCur=null;
   try{
+    // las imágenes de fondo deben estar decodificadas antes de dibujar las páginas
+    const ims=[];for(const d of [...S().drills,...library.map(e=>e.drill).filter(Boolean)]){if(d.img){imgOf(d.img);const i=imgC.get(d.img);if(i)ims.push(i.decode?i.decode().catch(()=>{}):0)}}
+    await Promise.all(ims);
     const blob=await build();pdfCur={blob,filename};
     const cvs=await pdfRender(lastPages);box.replaceChildren(...cvs);box.scrollTop=0;$("pdf-dl").disabled=false;
   }catch(e){console.error(e);box.replaceChildren(Object.assign(document.createElement("p"),{textContent:"No se pudo crear la vista previa"}))}
@@ -2088,6 +2107,37 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pdfv").hidden)$("pdf-clo
 const sesFile=ses=>"sesion-"+(ses.name||"balonmano").replace(/[^\w\-áéíóúüñÁÉÍÓÚÜÑ ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+"-"+(ses.date||today())+".pdf";
 const drillFile=d=>"ejercicio-"+(d.name||"ejercicio").replace(/[^\w\-áéíóúüñÁÉÍÓÚÜÑ ]+/g,"").trim().replace(/\s+/g,"-").slice(0,40)+".pdf";
 $("ses-ver").onclick=()=>{if(!ready)return;const ses=S();pdfView("Sesión: "+(ses.name||""),()=>sesPdf(ses),sesFile(ses))};
+// imagen de otra app: se reduce, se guarda como JPEG dentro del ejercicio y se ajusta a la pista
+async function imgImport(blob){
+  if(!ready||!blob)return;
+  try{
+    const bmp=await createImageBitmap(blob);let M=1400,q=.85,url="";
+    for(let k=0;k<6;k++){
+      const f=Math.min(1,M/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(bmp.width*f));cv.height=Math.max(1,Math.round(bmp.height*f));
+      const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height);c.drawImage(bmp,0,0,cv.width,cv.height);
+      url=cv.toDataURL("image/jpeg",q);if(url.length<450000)break;M=Math.round(M*.78);q=Math.max(.6,q-.05);
+    }
+    bmp.close?.();
+    if(url.length>=700000)return toast("La imagen es demasiado grande");
+    stop();D().img=url;save();refresh();imgUi();toast("Imagen ajustada a la pista");
+  }catch{toast("No se pudo leer la imagen")}
+}
+function imgUi(){$("ej-imgq").hidden=!D().img}
+$("ej-img").onclick=()=>$("ej-imgf").click();
+$("ej-imgf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)imgImport(f)};
+$("ej-imgq").onclick=()=>{stop();delete D().img;save();refresh();imgUi();toast("Imagen quitada")};
+$("ej-imgp").onclick=async()=>{
+  try{
+    for(const it of await navigator.clipboard.read()){const t=it.types.find(x=>x.startsWith("image/"));if(t)return imgImport(await it.getType(t))}
+    toast("No hay ninguna imagen copiada");
+  }catch{toast("Para pegar la imagen usa Ctrl+V (⌘V en Mac) o el botón Imagen")}
+};
+// Ctrl/⌘+V con una imagen en el portapapeles (fuera de los campos de texto)
+addEventListener("paste",e=>{
+  if($("entrenos").hidden||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable)return;
+  const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));
+  if(f){e.preventDefault();imgImport(f)}
+});
 $("ej-ver").onclick=()=>{if(!ready)return;const d=clone(D());pdfView(d.name||"Ejercicio",()=>libPdf([{drill:d,savedAt:Date.now()}]),drillFile(d))};
 $("lib-ver").onclick=()=>{
   const only=libShown.filter(e=>!e.ses&&!e.pdf);if(!only.length)return toast("No hay ejercicios que mostrar");
